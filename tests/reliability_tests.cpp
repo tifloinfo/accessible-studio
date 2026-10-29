@@ -26,7 +26,7 @@ static void SetupAudio(){
     api.volmeter_add_callback=[](obs_volmeter*,void(*fn)(void*,const float*,const float*,const float*),void *p){registeredMeter=fn;registeredContext=p;};
     api.volmeter_remove_callback=[](obs_volmeter*,void(*)(void*,const float*,const float*,const float*),void*){registeredMeter=nullptr;};
     api.volmeter_detach=[](obs_volmeter*){};api.volmeter_destroy=[](obs_volmeter*){};
-    api.global_config=[]()->config*{return nullptr;};
+    api.app_config=[]()->config*{return nullptr;};
 }
 
 static void TestAudio(){
@@ -107,7 +107,7 @@ static void TestVolumeDirection(){
     api.source_output_flags=[](const void*)->uint32_t{return 2;};
     api.source_active=[](const void*){return true;};api.source_audio_active=api.source_active;
     api.source_uuid=[](const void*){return "volume-test";};api.source_name=[](const void*){return "Volume test";};
-    api.source_monitoring_type=[](const void*){return 0;};api.source_muted=[](const void*){return false;};
+    api.source_monitoring_enabled=[](const void*){return false;};api.source_set_monitoring_enabled=[](void*,bool){};api.source_muted=[](const void*){return false;};
     api.source_set_volume=[](void*,float gain){fakeGain=gain;};
     VolumeConsoleDialog dialog(obsMainWindow);
     auto *slider=dialog.findChild<QSlider*>();Check(slider!=nullptr,"Console slider missing");

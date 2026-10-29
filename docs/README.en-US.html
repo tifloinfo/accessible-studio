@@ -58,16 +58,16 @@
 <li><a href="#section-11">Troubleshooting</a></li>
 <li><a href="#section-12">Project and license</a></li></ul></nav>
 <h2 id="section-1">Install, update, or remove</h2>
-<p>You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 32.x. An OpenAI API key is needed only for canvas and compatibility analysis. Audio tools and keyboard features work without one.</p>
+<p>You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 33.x. An OpenAI API key is needed only for canvas analysis. Audio tools and keyboard features work without one.</p>
 <ol>
 <li>Install OBS from the <a href="https://obsproject.com/download">official download page</a>.</li>
 <li>Close OBS and run the installer supplied with your Accessible Studio release or test build.</li>
 <li>Follow the prompts. Setup downloads missing Microsoft WebView2 and Visual C++ components from Microsoft, so Internet access may be needed.</li>
 <li>Start OBS and open <strong>Tools &gt; Accessible Studio</strong>.</li>
 </ol>
-<p>Setup stops if OBS is missing, damaged, or older than 32.0. With OBS 33 or later, it warns about compatibility and offers the <a href="https://github.com/tifloinfo/accessible-studio/releases/latest">latest plugin release</a>. Installing despite the warning does not establish compatibility. Setup asks you to close OBS; it never terminates OBS automatically.</p>
+<p>Setup stops if OBS is missing, damaged, or is not version 33.x. It offers the <a href="https://github.com/tifloinfo/accessible-studio/releases/latest">latest plugin release</a> when a newer OBS major version is present. Setup asks you to close OBS; it never terminates OBS automatically.</p>
 <p>Files go in <code>C:\ProgramData\obs-studio\plugins\accessible-studio</code>. OBS and Qt files are not replaced. No desktop shortcut is created. The final installer page can open the manual in the selected language.</p>
-<p><strong>Upgrading from Accessible OBS Studio 1.0:</strong> Setup removes the old plugin, its plugin-specific settings, shortcuts, cache, and stored API key. Other OBS settings and content remain intact. Ordinary upgrades within Accessible Studio 1.1.x preserve settings and the key.</p>
+<p><strong>Upgrading:</strong> Installing Accessible Studio 2.0 over Accessible Studio 1.x preserves settings, shortcuts, and the stored API key while moving the plugin binary into the OBS 33 plugin layout. When upgrading from the older product named Accessible OBS Studio 1.0, Setup removes that old plugin and its plugin-specific settings, shortcuts, cache, and stored API key. Other OBS settings and content remain intact.</p>
 <p>To uninstall, close OBS and remove Accessible Studio through Windows Installed Apps. Uninstalling preserves settings and the stored API key. To delete the key, use <strong>Manage OpenAI API Keys</strong> before uninstalling.</p>
 <h2 id="section-2">Find commands and help</h2>
 <p>Open <strong>Tools &gt; Accessible Studio</strong>. <strong>Audio Tools</strong> contains Accessible Volume Console, Audible Meter, Sound Doctor, and Advanced Sound Settings. <strong>Video Tools</strong> contains the canvas descriptions, Read Text, People and Backgrounds, Visual Checker, and Manage OpenAI API Keys.</p>
@@ -134,7 +134,7 @@
 </ul>
 <p>Monitoring is sound you hear locally. Program output goes to the stream or recording. Each source also has separate buttons for these controls.</p>
 <p>Initially, the console lists active program sources, excluding Preview-only sources in Studio Mode. Activate <strong>Show All Sources</strong> with Enter to include inactive sources; Space does not activate this button. Left and Right reach every source, including those beyond the ten numbered shortcuts. The list and values refresh twice per second.</p>
-<p>A normal source cannot be raised above 0 dB here. If its gain was already positive elsewhere in OBS, that range remains available. OBS 32.2 and later support independent mute and monitoring; older supported versions use the previous monitoring states.</p>
+<p>A normal source cannot be raised above 0 dB here. If its gain was already positive elsewhere in OBS, that range remains available. OBS 33 controls output muting and audio monitoring independently, and Accessible Studio uses those separate controls.</p>
 <p>After Up or Down, the plugin announces the resulting dB value, including at the limits. Rapid presses combine pending announcements; moving focus away cancels pending volume speech.</p>
 <p><strong>JAWS speech issue:</strong> JAWS may first say the previous number, followed by the plugin&#39;s correct value with “dB.” This can sound like a reversed adjustment, although volume changes correctly. In the reported test, Insert+3 followed by the arrow removed the stale announcement. The issue is being referred to Vispero. Explicit dB feedback remains supported for JAWS and NVDA.</p>
 <h2 id="section-6">Monitor levels with Audible Meter</h2>
@@ -194,8 +194,8 @@
 <p>Only supported whole-source transforms are available. Stretch to Screen is never offered. This feature cannot control outputs, audio, credentials, scene deletion, or arbitrary commands.</p>
 <p>After Fit to Canvas, a further image check can assess enlargement quality. If quality is unacceptable or cannot be confirmed, recovery restores captured transforms and centers the source only when the scene and transforms still match the expected state. It does not invoke general Undo after the network wait or overwrite intervening edits. The online quality check is skipped in Studio Mode because Preview and Program can differ.</p>
 <h2 id="section-10">Compatibility, privacy, and cost</h2>
-<p>For an OBS major version beyond the tested range, the plugin offers Cancel, Run Anyway, or Analyze Compatibility. Analysis combines local read-only checks with official OBS information through OpenAI. It estimates risk, not guaranteed compatibility. A successful report is cached for the exact OBS version, plugin version, and architecture, and copied to the Clipboard.</p>
-<p>Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. Compatibility analysis sends version and dependency information and a description of plugin capabilities. The key authenticates requests; it is not analysis content. API charges are the key owner&#39;s responsibility.</p>
+<p>Accessible Studio 2.0 loads only in OBS Studio 33.x. Compatibility analysis for other OBS major versions is disabled in this release.</p>
+<p>Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. The key authenticates requests; it is not analysis content. API charges are the key owner&#39;s responsibility.</p>
 <p>Audio tools work locally with fixed-size level statistics in memory. They do not record or transmit audio or save measurement histories. Preferences and input-warning opt-outs are retained. The plugin includes no advertising or telemetry.</p>
 <h2 id="section-11">Troubleshooting</h2>
 <ul>

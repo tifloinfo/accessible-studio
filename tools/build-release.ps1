@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path -Parent $root) 'outputs\release-1.1.4' }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path -Parent $root) 'outputs\release-2.0.0' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $previousPath = $env:PATH
@@ -34,14 +34,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Documentation generation failed; install the pinned package-lock dependencies with npm ci' }
     & node (Join-Path $PSScriptRoot 'test-documentation.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Documentation checks failed' }
-    New-Item -ItemType Directory -Path 'package\bin\64bit','package\data\locale' -Force | Out-Null
-    Copy-Item -LiteralPath 'build\Release\accessible-studio.dll' -Destination 'package\bin\64bit\accessible-studio.dll' -Force
+    New-Item -ItemType Directory -Path 'package','package\data\locale' -Force | Out-Null
+    Copy-Item -LiteralPath 'build\Release\accessible-studio.dll' -Destination 'package\accessible-studio.dll' -Force
     Copy-Item -Path 'data\locale\*.ini' -Destination 'package\data\locale' -Force
+    Copy-Item -LiteralPath 'data\manifest.json' -Destination 'package\data\manifest.json' -Force
     & $InnoCompiler "/O$OutputDirectory" 'installer\AccessibleStudio.iss'
     if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
     Copy-Item -LiteralPath 'RELEASE-NOTES.md' -Destination $OutputDirectory -Force
-    $installer = Join-Path $OutputDirectory 'AccessibleStudio-1.1.4-Setup.exe'
-    $releaseDll = Join-Path $OutputDirectory 'AccessibleStudio-1.1.4.dll'
+    $installer = Join-Path $OutputDirectory 'AccessibleStudio-2.0.0-Setup.exe'
+    $releaseDll = Join-Path $OutputDirectory 'AccessibleStudio-2.0.0.dll'
     Copy-Item -LiteralPath 'build\Release\accessible-studio.dll' -Destination $releaseDll -Force
     $hashes = Get-FileHash -LiteralPath @($installer, $releaseDll) -Algorithm SHA256 -ErrorAction Stop
     $hashes | ForEach-Object { $_.Hash + '  ' + [IO.Path]::GetFileName($_.Path) } | Set-Content -LiteralPath (Join-Path $OutputDirectory 'SHA256SUMS.txt') -Encoding ASCII

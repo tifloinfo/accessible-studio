@@ -130,7 +130,6 @@ private:
     static int DirectIndex(int key){if(key>=Qt::Key_1&&key<=Qt::Key_9)return key-Qt::Key_1;if(key==Qt::Key_0)return 9;return -1;}
     void UpdateSourceViewButton(){QString text=VText(activeOnlyState_?SHOW_ALL_SOURCES:SHOW_ACTIVE_SOURCES);sourceViewButton_->setText(text);sourceViewButton_->setAccessibleName(text);}
     void ToggleSourceView(){activeOnlyState_=!activeOnlyState_;UpdateSourceViewButton();RebuildSources(activeOnlyState_);}
-    static bool IndependentMonitoringMute(){uint32_t version=api.get_version();uint32_t major=(version>>24)&0xFF,minor=(version>>16)&0xFF;return major>32||(major==32&&minor>=2);}
     int EntryIndex(QObject *object) const{if(!object)return -1;for(size_t index=0;index<sources_.size();++index)if(object==sources_[index].slider||object==sources_[index].outputButton||object==sources_[index].monitoringButton)return static_cast<int>(index);return -1;}
     int FocusedIndex() const{QWidget *focus=QApplication::focusWidget();return EntryIndex(focus);}
     QString Announcement(int index) const{const VolumeEntry &entry=sources_[static_cast<size_t>(index)];return QStringLiteral("%1, %2 %3. %4: %5. %6: %7.").arg(entry.name).arg(VText(VOLUME_TEXT)).arg(DbValueText(entry.value)).arg(VText(OUTPUT_PARAMETER_TEXT)).arg(VText(entry.outputEnabled?ON_TEXT:OFF_TEXT)).arg(VText(MONITORING_PARAMETER_TEXT)).arg(VText(entry.monitoringEnabled?ON_TEXT:OFF_TEXT));}
@@ -143,9 +142,8 @@ private:
     void ApplyRouting(int index,bool outputEnabled,bool monitoringEnabled){
         if(index<0||index>=static_cast<int>(sources_.size()))return;VolumeEntry &entry=sources_[static_cast<size_t>(index)];
         if(!outputEnabled)api.source_set_muted(entry.source,true);
-        const int monitorType=monitoringEnabled?(IndependentMonitoringMute()?2:(outputEnabled?2:1)):0;
-        api.source_set_monitoring_type(entry.source,monitorType);
-        if(outputEnabled||(!IndependentMonitoringMute()&&monitoringEnabled))api.source_set_muted(entry.source,false);
+        api.source_set_monitoring_enabled(entry.source,monitoringEnabled);
+        if(outputEnabled)api.source_set_muted(entry.source,false);
         entry.outputEnabled=outputEnabled;entry.monitoringEnabled=monitoringEnabled;UpdateRoutingVisuals(entry);Announce(index);
     }
     void ToggleMaster(int index){if(index<0||index>=static_cast<int>(sources_.size()))return;const VolumeEntry &entry=sources_[static_cast<size_t>(index)];const bool enable=!(entry.outputEnabled||entry.monitoringEnabled);ApplyRouting(index,enable,enable);}
@@ -155,7 +153,7 @@ private:
     void ReleaseSources(){for(VolumeEntry &entry:sources_){if(entry.source)api.source_release(entry.source);if(entry.column)delete entry.column.data();}sources_.clear();}
     void CreateControls(VolumeEntry &entry){
         entry.column=new QWidget(panel_);entry.column->setMinimumWidth(160);auto *columnLayout=new QVBoxLayout(entry.column);entry.nameLabel=new QLabel(entry.column);entry.nameLabel->setAlignment(Qt::AlignHCenter);entry.nameLabel->setWordWrap(true);columnLayout->addWidget(entry.nameLabel);entry.slider=new QSlider(Qt::Vertical,entry.column);entry.slider->setSingleStep(1);entry.slider->setPageStep(5);entry.slider->setMinimumHeight(230);entry.slider->setFocusPolicy(Qt::StrongFocus);entry.slider->installEventFilter(this);columnLayout->addWidget(entry.slider,1,Qt::AlignHCenter);entry.valueLabel=new QLabel(entry.column);entry.valueLabel->setAlignment(Qt::AlignHCenter);entry.valueLabel->setAccessibleName(QStringLiteral(" "));entry.valueLabel->setAccessibleDescription(QStringLiteral(" "));columnLayout->addWidget(entry.valueLabel);entry.outputButton=new QPushButton(entry.column);entry.outputButton->setFocusPolicy(Qt::StrongFocus);entry.outputButton->installEventFilter(this);entry.outputButton->setAccessibleDescription(VText(SLIDER_INSTRUCTIONS));columnLayout->addWidget(entry.outputButton);entry.monitoringButton=new QPushButton(entry.column);entry.monitoringButton->setFocusPolicy(Qt::StrongFocus);entry.monitoringButton->installEventFilter(this);entry.monitoringButton->setAccessibleDescription(VText(SLIDER_INSTRUCTIONS));columnLayout->addWidget(entry.monitoringButton);void *source=entry.source;
-        entry.value=VolumeToDb(api.source_get_volume(source));entry.maximumValue=std::max(entry.value,0);entry.slider->setRange(-100,entry.maximumValue);const int monitorType=api.source_monitoring_type(source);entry.monitoringEnabled=monitorType!=0;entry.outputEnabled=!api.source_muted(source)&&monitorType!=1;entry.slider->setValue(entry.value);entry.nameLabel->setText(entry.name);entry.slider->setAccessibleName(QStringLiteral("%1. %2.").arg(entry.name,VText(VOLUME_TEXT)));entry.slider->setAccessibleDescription(VText(SLIDER_INSTRUCTIONS));UpdateValueVisual(entry);UpdateRoutingVisuals(entry);
+        entry.value=VolumeToDb(api.source_get_volume(source));entry.maximumValue=std::max(entry.value,0);entry.slider->setRange(-100,entry.maximumValue);entry.monitoringEnabled=api.source_monitoring_enabled(source);entry.outputEnabled=!api.source_muted(source);entry.slider->setValue(entry.value);entry.nameLabel->setText(entry.name);entry.slider->setAccessibleName(QStringLiteral("%1. %2.").arg(entry.name,VText(VOLUME_TEXT)));entry.slider->setAccessibleDescription(VText(SLIDER_INSTRUCTIONS));UpdateValueVisual(entry);UpdateRoutingVisuals(entry);
         connect(entry.slider,&QSlider::valueChanged,this,[this,source](int value){auto found=std::find_if(sources_.begin(),sources_.end(),[source](const VolumeEntry &candidate){return candidate.source==source;});if(found==sources_.end())return;found->value=value;api.source_set_volume(source,DbToVolume(value));UpdateValueVisual(*found);});
         connect(entry.outputButton,&QPushButton::clicked,this,[this,source]{auto found=std::find_if(sources_.begin(),sources_.end(),[source](const VolumeEntry &candidate){return candidate.source==source;});if(found!=sources_.end())ToggleOutput(static_cast<int>(std::distance(sources_.begin(),found)));});
         connect(entry.monitoringButton,&QPushButton::clicked,this,[this,source]{auto found=std::find_if(sources_.begin(),sources_.end(),[source](const VolumeEntry &candidate){return candidate.source==source;});if(found!=sources_.end())ToggleMonitoring(static_cast<int>(std::distance(sources_.begin(),found)));});
@@ -183,7 +181,7 @@ private:
             if(entry.slider&&(entry.value!=value||entry.maximumValue!=maximum)){
                 QSignalBlocker blocker(entry.slider);entry.maximumValue=maximum;entry.value=value;entry.slider->setMaximum(maximum);entry.slider->setValue(value);UpdateValueVisual(entry);
             }
-            const int monitorType=api.source_monitoring_type(entry.source);const bool monitoring=monitorType!=0;const bool output=!api.source_muted(entry.source)&&monitorType!=1;
+            const bool monitoring=api.source_monitoring_enabled(entry.source);const bool output=!api.source_muted(entry.source);
             if(entry.monitoringEnabled!=monitoring||entry.outputEnabled!=output){entry.monitoringEnabled=monitoring;entry.outputEnabled=output;UpdateRoutingVisuals(entry);}
         }
     }

@@ -10,8 +10,9 @@ $qtInterface = Get-Content -LiteralPath (Join-Path $root 'src\qt_interface.cpp')
 $localizedUi = Get-Content -LiteralPath (Join-Path $root 'src\localized_ui.cpp') -Raw -Encoding UTF8
 $volumeConsole = Get-Content -LiteralPath (Join-Path $root 'src\volume_console.cpp') -Raw -Encoding UTF8
 $canvas = Get-Content -LiteralPath (Join-Path $root 'src\canvas_openai.cpp') -Raw -Encoding UTF8
-$compatibility = Get-Content -LiteralPath (Join-Path $root 'src\compatibility.cpp') -Raw -Encoding UTF8
 $installer = Get-Content -LiteralPath (Join-Path $root 'installer\AccessibleStudio.iss') -Raw -Encoding UTF8
+$manifest = Get-Content -LiteralPath (Join-Path $root 'data\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$versionResource = Get-Content -LiteralPath (Join-Path $root 'version.rc') -Raw -Encoding UTF8
 $allSource = $plugin + $audibleMeter + $soundDoctor + $focusNavigation + $shortcutEditor + $qtInterface + $localizedUi + $volumeConsole + $canvas + $installer
 
 function Assert-True {
@@ -95,10 +96,15 @@ Assert-True ($volumeConsole -match 'std::max\(\{0,entry.maximumValue,value\}\)')
 Assert-True ($canvas -match '256ull\*1024\*1024') 'Canvas capture memory is not bounded.'
 Assert-True (($canvas -notmatch 'visualChecker\?4000:') -and ($canvas -match 'QStringLiteral\("reasoning"\).*QStringLiteral\("effort"\).*QStringLiteral\("none"\)')) 'Visual Checker does not use no reasoning with the standard 1,800-token output allowance.'
 Assert-True (($canvas -match 'copy_latest') -and ($canvas -match 'CopyLatestResult') -and ($plugin -match 'CopyTextToClipboard')) 'Canvas results do not provide the localized Copy Latest Result action.'
-Assert-True ($compatibility -match 'QStringLiteral\("reasoning"\).*QStringLiteral\("effort"\).*QStringLiteral\("low"\)') 'Compatibility analysis does not use low reasoning for its required web research.'
+Assert-True (($plugin -notmatch 'src/compatibility\.cpp') -and ($plugin -notmatch 'AnalyzeCompatibility') -and ($plugin -match 'major!=33')) 'OBS 33 is not the sole runtime baseline or compatibility analysis is still enabled.'
+Assert-True (($plugin -match 'obs_source_get_monitoring_enabled') -and ($plugin -match 'obs_source_set_monitoring_enabled') -and ($plugin -notmatch 'obs_source_(get|set)_monitoring_type')) 'The OBS 33 boolean monitoring API is not used exclusively.'
+Assert-True (($plugin -match 'obs_frontend_get_app_config') -and ($plugin -notmatch 'obs_frontend_get_global_config')) 'The deprecated OBS global-config API is still used.'
 Assert-True ($plugin -match 'CancelNetworkRequests\(\)') 'Network requests are not cancelled during shutdown.'
 Assert-True ($installer -match 'HasValidMicrosoftSignature') 'Downloaded prerequisites are not signature checked.'
-Assert-True (($installer -match '#define AppVersion "1\.1\.4"') -and ($installer -match 'OutputBaseFilename=AccessibleStudio-1\.1\.4-Setup') -and ($installer -notmatch '1\.1\.3-test')) 'The installer is not clearly identified as the 1.1.4 release build.'
+Assert-True (($installer -match '#define AppVersion "2\.0\.0"') -and ($installer -match 'OutputBaseFilename=AccessibleStudio-2\.0\.0-Setup')) 'The installer is not clearly identified as the 2.0.0 release build.'
+Assert-True (($installer -match 'package\\accessible-studio\.dll.*DestDir: "\{app\}"') -and ($installer -match '\{app\}\\bin\\64bit\\accessible-studio\.dll') -and ($installer -match 'if Major < 33') -and ($installer -match 'if Major > 33')) 'The OBS 33 plugin layout, version gate, or version 1 binary cleanup is incomplete.'
+Assert-True (($manifest.id -eq 'accessible-studio') -and ($manifest.name -eq 'accessible-studio') -and ($manifest.version -eq '2.0.0') -and ($manifest.os_arch -eq 'windows-x64')) 'The OBS 33 plugin manifest identity or version is incorrect.'
+Assert-True (($versionResource -match 'FILEVERSION 2,0,0,0') -and ($versionResource -match 'PRODUCTVERSION 2,0,0,0') -and ($plugin -match 'obs_module_ver\(\)\{return 0x21000000;\}')) 'The DLL or OBS module version metadata is not aligned with Accessible Studio 2.0 and OBS 33.'
 Assert-True (($installer -match 'IndependentProjectNotice') -and ($installer -match 'BDA542EA-4E63-4F03-9F5B-B7A8CD8E470B') -and ($installer -match 'RemoveAccessibleObsStudioLegacy\.ps1') -and ($installer -match '6934DC32-5675-4735-B08A-0DED7B2CBD79')) 'The Accessible Studio transition notice, legacy cleanup, or new installer identity is incomplete.'
 
 Write-Host 'Hardening source invariants passed.'

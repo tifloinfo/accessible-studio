@@ -89,10 +89,10 @@ static std::atomic_int pendingWebViewInitializations{};
 static QPointer<QWidget> returnFocus;
 
 static bool OutputsActive(){return (api.streaming_active&&api.streaming_active())||(api.recording_active&&api.recording_active());}
-static double Setting(const char *name,double fallback,double minimum,double maximum){return ConfiguredDouble(api.global_config?api.global_config():nullptr,name,fallback,minimum,maximum);}
+static double Setting(const char *name,double fallback,double minimum,double maximum){return ConfiguredDouble(api.app_config?api.app_config():nullptr,name,fallback,minimum,maximum);}
 static double MinimumCompressionSpreadDb(){return Setting("SoundDoctorMinimumCompressionSpreadDb",DEFAULT_MIN_COMPRESSION_SPREAD_DB,6.0,15.0);}
 static double MaximumCompressionRatio(){return Setting("SoundDoctorMaximumCompressionRatio",DEFAULT_MAX_COMPRESSION_RATIO,2.5,3.5);}
-static bool LimiterAllActiveSources(){config *cfg=api.global_config?api.global_config():nullptr;return cfg&&api.config_has_user_value(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources")?api.config_get_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources")>=0.5:DEFAULT_LIMITER_ALL_ACTIVE_SOURCES;}
+static bool LimiterAllActiveSources(){config *cfg=api.app_config?api.app_config():nullptr;return cfg&&api.config_has_user_value(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources")?api.config_get_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources")>=0.5:DEFAULT_LIMITER_ALL_ACTIVE_SOURCES;}
 static double LimiterThresholdDb(){return Setting("SoundDoctorLimiterThresholdDb",DEFAULT_LIMITER_THRESHOLD_DB,-12.0,-1.0);}
 
 static int Bin(double db){return std::clamp(static_cast<int>(std::lround(db))-MIN_DB,0,BINS-1);}
@@ -236,10 +236,10 @@ static void StartMonitoring(){
     sources.clear();recommendations.clear();observations.clear();waitingAnnouncementMade=false;running=true;elapsed.restart();Refresh();timer=new QTimer(PluginEventTarget());timer->setInterval(REFRESH_MS);QObject::connect(timer,&QTimer::timeout,PluginEventTarget(),Tick);timer->start();AnnounceAccessibility(T(RUNNING));
 }
 static bool InterruptWarningSuppressed(){
-    config *cfg=api.global_config?api.global_config():nullptr;if(!cfg||!api.config_has_user_value(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed"))return false;const char *value=api.config_get_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed");return value&&(_stricmp(value,"true")==0||strcmp(value,"1")==0);
+    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg||!api.config_has_user_value(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed"))return false;const char *value=api.config_get_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed");return value&&(_stricmp(value,"true")==0||strcmp(value,"1")==0);
 }
 static bool SaveInterruptWarningSuppressed(){
-    config *cfg=api.global_config?api.global_config():nullptr;if(!cfg)return false;api.config_set_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed","true");return api.config_save_safe(cfg,"tmp",nullptr)==0;
+    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed","true");return api.config_save_safe(cfg,"tmp",nullptr)==0;
 }
 static void InterruptMonitoring(bool suppressFutureWarning){
     Stop(false);AnnounceAccessibility(T(INTERRUPTED));if(suppressFutureWarning&&!SaveInterruptWarningSuppressed())QMessageBox::warning(obsMainWindow,T(TITLE),T(INTERRUPT_SAVE_FAILED));
@@ -259,7 +259,7 @@ static bool SoundDoctorLimiterAllActiveSources(){return SoundDoctor::LimiterAllA
 static double SoundDoctorLimiterThresholdDb(){return SoundDoctor::LimiterThresholdDb();}
 static bool SaveSoundDoctorSettings(double spreadDb,double maximumRatio,bool allActiveSources,double limiterThresholdDb){
     if(!std::isfinite(spreadDb)||spreadDb<6.0||spreadDb>15.0||!std::isfinite(maximumRatio)||maximumRatio<2.5||maximumRatio>3.5||!std::isfinite(limiterThresholdDb)||limiterThresholdDb<-12.0||limiterThresholdDb>-1.0)return false;
-    config *cfg=api.global_config?api.global_config():nullptr;if(!cfg)return false;api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMinimumCompressionSpreadDb",spreadDb);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMaximumCompressionRatio",maximumRatio);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources",allActiveSources?1.0:0.0);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterThresholdDb",limiterThresholdDb);return api.config_save_safe(cfg,"tmp",nullptr)==0;
+    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMinimumCompressionSpreadDb",spreadDb);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMaximumCompressionRatio",maximumRatio);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources",allActiveSources?1.0:0.0);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterThresholdDb",limiterThresholdDb);return api.config_save_safe(cfg,"tmp",nullptr)==0;
 }
 
 static std::string SoundDoctorCommandLabel(){QByteArray text=SoundDoctor::T(SoundDoctor::COMMAND).toUtf8();return {text.constData(),size_t(text.size())};}

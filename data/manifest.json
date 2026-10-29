@@ -1,0 +1,16 @@
+{
+  "display_name": "Accessible Studio",
+  "id": "accessible-studio",
+  "version": "2.0.0",
+  "os_arch": "windows-x64",
+  "name": "accessible-studio",
+  "description": "Accessibility tools for OBS Studio 33 on Windows.",
+  "long_description": "Keyboard navigation, accessible audio controls, audible metering, Sound Doctor, and visual canvas assistance for blind OBS Studio users.",
+  "urls": {
+    "repository": "https://github.com/tifloinfo/accessible-studio",
+    "website": "https://tiflo.info",
+    "support": "https://github.com/tifloinfo/accessible-studio/issues"
+  },
+  "has_banner": false,
+  "has_icon": false
+}

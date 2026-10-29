@@ -4,18 +4,18 @@ Accessible Studio añade navegación por teclado, avisos hablados, herramientas 
 
 ## Instalar, actualizar y desinstalar
 
-Se necesitan Windows 10 u 11 y OBS Studio 32.x, ambos de 64 bits. Solo el análisis visual y de compatibilidad requiere una clave API de OpenAI. El audio y los atajos funcionan sin ella.
+Se necesitan Windows 10 u 11 y OBS Studio 33.x, ambos de 64 bits. Solo el análisis visual requiere una clave API de OpenAI. El audio y los atajos funcionan sin ella.
 
 1. Instale OBS desde su [página oficial](https://obsproject.com/download).
 2. Cierre OBS y ejecute el instalador de la versión de Accessible Studio que haya recibido.
 3. Siga las indicaciones. Si faltan WebView2 o el entorno de ejecución de Visual C++, se descargarán de Microsoft; para ello hace falta Internet.
 4. Abra OBS y vaya a **Herramientas > Accessible Studio**.
 
-El instalador se detiene si OBS no está instalado, está dañado o es anterior a 32.0. Con OBS 33 o posterior, advierte de posibles incompatibilidades y ofrece la [versión más reciente del complemento](https://github.com/tifloinfo/accessible-studio/releases/latest). Instalar de todos modos no garantiza compatibilidad. El instalador pide cerrar OBS; no lo termina por la fuerza.
+El instalador se detiene si OBS no está instalado, está dañado o no es la versión 33.x. Con una versión principal más reciente, ofrece la [versión más reciente del complemento](https://github.com/tifloinfo/accessible-studio/releases/latest). El instalador pide cerrar OBS; no lo termina por la fuerza.
 
 Los archivos se guardan en `C:\ProgramData\obs-studio\plugins\accessible-studio`. No se sustituyen archivos de OBS o Qt ni se crean accesos directos en el escritorio. La última página permite abrir el manual.
 
-**Migración desde Accessible OBS Studio 1.0:** se elimina el complemento antiguo con sus ajustes propios, atajos, caché y clave API. El resto de ajustes y contenidos de OBS se conserva. Las actualizaciones dentro de Accessible Studio 1.1.x mantienen los ajustes y la clave.
+**Actualización:** instalar Accessible Studio 2.0 sobre Accessible Studio 1.x conserva los ajustes, atajos y la clave API, y mueve el archivo del complemento a la estructura de OBS 33. Al migrar desde el producto anterior Accessible OBS Studio 1.0, se eliminan sus ajustes, atajos, caché y clave API. El resto de ajustes y contenidos de OBS se conserva.
 
 Para desinstalar, cierre OBS y quite Accessible Studio desde las aplicaciones instaladas de Windows. Los ajustes y la clave se conservan. Si quiere borrar la clave, hágalo antes desde su administración en el complemento.
 
@@ -95,7 +95,7 @@ La monitorización es la escucha local. La salida de programa llega a la transmi
 
 Al principio se muestran fuentes activas del programa, no las exclusivas de la vista previa en modo Estudio. Active **Mostrar todas las fuentes** con Intro, no con Espacio, para incluir las inactivas. Izquierda y Derecha recorren todas, incluso después de la décima. La lista y los valores se actualizan dos veces por segundo.
 
-El rango normal termina en 0 dB. Si otro control de OBS ya estableció ganancia positiva, se conserva ese rango. Desde OBS 32.2, silencio y monitorización son independientes; las versiones anteriores compatibles usan los estados antiguos de monitorización.
+El rango normal termina en 0 dB. Si otro control de OBS ya estableció ganancia positiva, se conserva ese rango. OBS 33 controla el silencio de salida y la monitorización de forma independiente, y Accessible Studio utiliza esos controles separados.
 
 Tras Arriba o Abajo se anuncia el valor resultante en dB, incluso en los límites. Las pulsaciones rápidas agrupan anuncios pendientes; salir del control cancela los restantes.
 
@@ -165,9 +165,9 @@ Tras ajustar al lienzo, una comprobación adicional puede evaluar la calidad. Si
 
 ## Privacidad y compatibilidad
 
-El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. El de compatibilidad envía versiones, dependencias y descripción de funciones. La clave autentica las solicitudes; no es contenido del análisis. Su propietario asume los costes API.
+El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. La clave autentica las solicitudes; no es contenido del análisis. Su propietario asume los costes API.
 
-Con una versión principal de OBS posterior a las probadas, puede cancelar, continuar o analizar compatibilidad. La estimación combina comprobaciones locales de solo lectura e información oficial OBS a través de OpenAI; no garantiza compatibilidad. Un informe correcto se conserva para las versiones y arquitectura exactas y se copia al portapapeles.
+Accessible Studio 2.0 solo se carga con OBS Studio 33.x. El análisis de compatibilidad para otras versiones principales de OBS está desactivado en esta versión.
 
 Las herramientas de audio trabajan localmente sin grabar o transmitir audio ni guardar historial de mediciones. Conservan preferencias y exclusiones. No hay publicidad ni telemetría.
 

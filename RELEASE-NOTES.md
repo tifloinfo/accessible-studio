@@ -1,6 +1,14 @@
-# Accessible Studio 1.1.4
+# Accessible Studio 2.0.0
 
-This release improves reliability, retains explicit volume feedback for JAWS and NVDA, and includes rewritten user documentation in six languages. It targets 64-bit Windows 10/11 and OBS Studio 32.x.
+This release migrates Accessible Studio to OBS Studio 33. It targets 64-bit Windows 10/11 and OBS Studio 33.x; earlier and later OBS major versions are not supported.
+
+## OBS Studio 33 migration
+
+- Uses the OBS 33 boolean audio-monitoring API and keeps monitoring independent from output muting.
+- Uses the OBS application-configuration API instead of the deprecated global-configuration alias.
+- Reports the OBS 33 module ABI and includes OBS 33 plugin metadata.
+- Installs the DLL in the OBS 33 third-party plugin layout. An upgrade removes the version 1 DLL from its legacy `bin\64bit` location while preserving Accessible Studio settings, shortcuts, and the stored API key.
+- Disables the experimental compatibility-analysis workflow. Accessible Studio 2.0 loads only in OBS Studio 33.x.
 
 ## Changes
 
@@ -16,7 +24,7 @@ This release improves reliability, retains explicit volume feedback for JAWS and
 
 ## Install or upgrade
 
-Close OBS and run **AccessibleStudio-1.1.4-Setup.exe**. Upgrades from Accessible Studio 1.1.x preserve settings and the stored API key. Migration from Accessible OBS Studio 1.0 removes that older plugin's settings, shortcuts, cache, and key after the installer notice; unrelated OBS content is preserved.
+Close OBS and run **AccessibleStudio-2.0.0-Setup.exe**. Clean installation and in-place upgrades from Accessible Studio 1.x are supported. Upgrades preserve Accessible Studio settings, shortcuts, and the stored API key. Migration from the separate Accessible OBS Studio 1.0 product removes that older plugin's settings, shortcuts, cache, and key after the installer notice; unrelated OBS content is preserved.
 
 The installer includes the updated manuals. Open them from Tools > Accessible Studio > Open User Manual. The separate DLL asset is supplied for manual deployment; the installer is recommended for ordinary upgrades. SHA256SUMS.txt identifies both assets.
 
