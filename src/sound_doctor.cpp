@@ -171,27 +171,37 @@ static QString UniqueFilterName(void *source,const QString &base){
     for(int suffix=1;suffix<100;++suffix){QString candidate=suffix==1?base:QStringLiteral("%1 %2").arg(base).arg(suffix);QByteArray name=candidate.toUtf8();void *existing=api.source_filter_by_name(source,name.constData());if(!existing)return candidate;api.source_release(existing);}return {};
 }
 static bool HasFilter(void *source,const QString &type){for(const FilterInfo &filter:Filters(source))if(filter.type==type)return true;return false;}
-static bool AddFilter(const Recommendation &item,QString *createdName=nullptr){
+static bool AddFilter(const Recommendation &item,const QString &operationId){
     Lookup lookup{item.uuid};api.enum_sources(Find,&lookup);if(!lookup.source)return false;QString type=item.kind==Kind::Compressor?QStringLiteral("compressor_filter"):QStringLiteral("limiter_filter");
     float currentVolume=api.source_get_volume(lookup.source);float tolerance=std::max(0.001f,std::abs(item.expectedVolume)*0.01f);if(!item.expectedFilterFingerprint.isEmpty()&&(FilterFingerprint(lookup.source)!=item.expectedFilterFingerprint||std::abs(currentVolume-item.expectedVolume)>tolerance)){api.source_release(lookup.source);return false;}if(HasFilter(lookup.source,type)||(item.kind==Kind::Compressor&&HasFilter(lookup.source,QStringLiteral("limiter_filter")))){api.source_release(lookup.source);return false;}
     QString base=item.kind==Kind::Compressor?T(COMPRESSOR_NAME):T(LIMITER_NAME),name=UniqueFilterName(lookup.source,base);if(name.isEmpty()){api.source_release(lookup.source);return false;}
-    obs_data *settings=api.data_create();api.data_set_bool(settings,"sound_doctor_managed",true);api.data_set_int(settings,"sound_doctor_schema",1);api.data_set_string(settings,"sound_doctor_kind",item.kind==Kind::Compressor?"compressor":"limiter");api.data_set_double(settings,"threshold",item.threshold);
+    obs_data *settings=api.data_create();api.data_set_string(settings,"sound_doctor_operation",operationId.toUtf8().constData());api.data_set_bool(settings,"sound_doctor_managed",true);api.data_set_int(settings,"sound_doctor_schema",1);api.data_set_string(settings,"sound_doctor_kind",item.kind==Kind::Compressor?"compressor":"limiter");api.data_set_double(settings,"threshold",item.threshold);
     if(item.kind==Kind::Compressor){api.data_set_double(settings,"ratio",item.ratio);api.data_set_int(settings,"attack_time",6);api.data_set_int(settings,"release_time",100);api.data_set_double(settings,"output_gain",0.0);api.data_set_string(settings,"sidechain_source","none");}else api.data_set_int(settings,"release_time",60);
     QByteArray typeUtf8=type.toUtf8(),nameUtf8=name.toUtf8();void *filter=api.source_create(typeUtf8.constData(),nameUtf8.constData(),settings,nullptr);api.data_release(settings);if(!filter){api.source_release(lookup.source);return false;}api.source_filter_add(lookup.source,filter);api.source_filter_set_order(lookup.source,filter,3);
     // Append after existing processing: the measured point matches the input
     // to the new filter. Compressor recommendations exclude existing limiters.
-    api.source_release(filter);api.source_release(lookup.source);if(createdName)*createdName=name;return true;
+    api.source_release(filter);api.source_release(lookup.source);return true;
 }
 static void RemoveApplied(const char *raw){
-    QJsonDocument document=QJsonDocument::fromJson(QByteArray(raw?raw:""));if(!document.isArray())return;for(const QJsonValue &value:document.array()){QJsonObject object=value.toObject();Lookup lookup{object.value("uuid").toString()};api.enum_sources(Find,&lookup);if(!lookup.source)continue;QByteArray name=object.value("name").toString().toUtf8();void *filter=api.source_filter_by_name(lookup.source,name.constData());if(filter){obs_data *settings=api.source_settings(filter);bool managed=settings&&api.data_get_bool(settings,"sound_doctor_managed");if(settings)api.data_release(settings);if(managed)api.source_filter_remove(lookup.source,filter);api.source_release(filter);}api.source_release(lookup.source);}if(api.frontend_save)api.frontend_save();
+    QJsonDocument document=QJsonDocument::fromJson(QByteArray(raw?raw:""));if(!document.isArray())return;for(const QJsonValue &value:document.array()){QJsonObject object=value.toObject();Lookup lookup{object.value("uuid").toString()};api.enum_sources(Find,&lookup);if(!lookup.source)continue;struct Match {QByteArray id;void *filter;};
+        Match match{object.value("operation").toString().toUtf8(),nullptr};
+        if(!match.id.isEmpty())api.enum_filters(lookup.source,[](void*,void *filter,void *context){
+            auto &target=*static_cast<Match*>(context);
+            obs_data *settings=api.source_settings(filter);
+            if(!settings)return;
+            if(!target.filter&&api.data_get_bool(settings,"sound_doctor_managed")&&target.id==api.data_get_string(settings,"sound_doctor_operation"))target.filter=api.source_get_ref(filter);
+            api.data_release(settings);
+        },&match);
+        if(match.filter){api.source_filter_remove(lookup.source,match.filter);api.source_release(match.filter);}
+        api.source_release(lookup.source);}if(api.frontend_save)api.frontend_save();
 }
 static void RedoApplied(const char *raw){
-    QJsonDocument document=QJsonDocument::fromJson(QByteArray(raw?raw:""));if(!document.isArray())return;for(const QJsonValue &value:document.array()){QJsonObject object=value.toObject();Recommendation item;item.uuid=object.value("uuid").toString();item.kind=object.value("kind").toString()=="compressor"?Kind::Compressor:Kind::Limiter;item.threshold=object.value("threshold").toDouble();item.ratio=object.value("ratio").toDouble();AddFilter(item);}if(api.frontend_save)api.frontend_save();
+    QJsonDocument document=QJsonDocument::fromJson(QByteArray(raw?raw:""));if(!document.isArray())return;for(const QJsonValue &value:document.array()){QJsonObject object=value.toObject();Recommendation item;item.uuid=object.value("uuid").toString();item.kind=object.value("kind").toString()=="compressor"?Kind::Compressor:Kind::Limiter;item.threshold=object.value("threshold").toDouble();item.ratio=object.value("ratio").toDouble();AddFilter(item,object.value("operation").toString());}if(api.frontend_save)api.frontend_save();
 }
 static void ApplySelected(const QStringList &ids){
     QJsonArray undoData,redoData;int applied=0,skipped=0;
     QStringList orderedIds;for(const Recommendation &item:recommendations)if(item.kind==Kind::Compressor&&ids.contains(item.id))orderedIds.push_back(item.id);for(const Recommendation &item:recommendations)if(item.kind==Kind::Limiter&&ids.contains(item.id))orderedIds.push_back(item.id);
-    for(const QString &id:orderedIds){auto found=std::find_if(recommendations.begin(),recommendations.end(),[&](const Recommendation &item){return item.id==id;});if(found==recommendations.end()){++skipped;continue;}QString created;if(!AddFilter(*found,&created)){++skipped;continue;}++applied;undoData.append(QJsonObject{{"uuid",found->uuid},{"name",created}});redoData.append(QJsonObject{{"uuid",found->uuid},{"kind",found->kind==Kind::Compressor?"compressor":"limiter"},{"threshold",found->threshold},{"ratio",found->ratio}});Lookup updated{found->uuid};api.enum_sources(Find,&updated);if(updated.source){QString fingerprint=FilterFingerprint(updated.source);float volume=api.source_get_volume(updated.source);for(Recommendation &candidate:recommendations)if(candidate.uuid==found->uuid){candidate.expectedFilterFingerprint=fingerprint;candidate.expectedVolume=volume;}api.source_release(updated.source);}}
+    for(const QString &id:orderedIds){auto found=std::find_if(recommendations.begin(),recommendations.end(),[&](const Recommendation &item){return item.id==id;});if(found==recommendations.end()){++skipped;continue;}QString operation=QUuid::createUuid().toString(QUuid::WithoutBraces);if(!AddFilter(*found,operation)){++skipped;continue;}++applied;undoData.append(QJsonObject{{"uuid",found->uuid},{"operation",operation}});redoData.append(QJsonObject{{"uuid",found->uuid},{"operation",operation},{"kind",found->kind==Kind::Compressor?"compressor":"limiter"},{"threshold",found->threshold},{"ratio",found->ratio}});Lookup updated{found->uuid};api.enum_sources(Find,&updated);if(updated.source){QString fingerprint=FilterFingerprint(updated.source);float volume=api.source_get_volume(updated.source);for(Recommendation &candidate:recommendations)if(candidate.uuid==found->uuid){candidate.expectedFilterFingerprint=fingerprint;candidate.expectedVolume=volume;}api.source_release(updated.source);}}
     if(applied){if(api.frontend_save)api.frontend_save();if(api.add_undo_redo){QByteArray undo=QJsonDocument(undoData).toJson(QJsonDocument::Compact),redo=QJsonDocument(redoData).toJson(QJsonDocument::Compact),label=T(APPLY_UNDO).toUtf8();api.add_undo_redo(label.constData(),RemoveApplied,RedoApplied,undo.constData(),redo.constData(),false);}}
     QString message=T(APPLY_SUMMARY).arg(applied);if(skipped)message+=QLatin1Char(' ')+T(APPLY_PARTIAL).arg(skipped);QMessageBox::information(obsMainWindow,T(TITLE),message);
 }
@@ -239,7 +249,7 @@ static bool InterruptWarningSuppressed(){
     config *cfg=api.app_config?api.app_config():nullptr;if(!cfg||!api.config_has_user_value(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed"))return false;const char *value=api.config_get_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed");return value&&(_stricmp(value,"true")==0||strcmp(value,"1")==0);
 }
 static bool SaveInterruptWarningSuppressed(){
-    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed","true");return api.config_save_safe(cfg,"tmp",nullptr)==0;
+    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_string(cfg,"AccessibleStudio","SoundDoctorInterruptWarningSuppressed","true");return true;
 }
 static void InterruptMonitoring(bool suppressFutureWarning){
     Stop(false);AnnounceAccessibility(T(INTERRUPTED));if(suppressFutureWarning&&!SaveInterruptWarningSuppressed())QMessageBox::warning(obsMainWindow,T(TITLE),T(INTERRUPT_SAVE_FAILED));
@@ -257,9 +267,9 @@ static double SoundDoctorMinimumCompressionSpreadDb(){return SoundDoctor::Minimu
 static double SoundDoctorMaximumCompressionRatio(){return SoundDoctor::MaximumCompressionRatio();}
 static bool SoundDoctorLimiterAllActiveSources(){return SoundDoctor::LimiterAllActiveSources();}
 static double SoundDoctorLimiterThresholdDb(){return SoundDoctor::LimiterThresholdDb();}
-static bool SaveSoundDoctorSettings(double spreadDb,double maximumRatio,bool allActiveSources,double limiterThresholdDb){
+static bool StageSoundDoctorSettings(double spreadDb,double maximumRatio,bool allActiveSources,double limiterThresholdDb){
     if(!std::isfinite(spreadDb)||spreadDb<6.0||spreadDb>15.0||!std::isfinite(maximumRatio)||maximumRatio<2.5||maximumRatio>3.5||!std::isfinite(limiterThresholdDb)||limiterThresholdDb<-12.0||limiterThresholdDb>-1.0)return false;
-    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMinimumCompressionSpreadDb",spreadDb);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMaximumCompressionRatio",maximumRatio);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources",allActiveSources?1.0:0.0);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterThresholdDb",limiterThresholdDb);return api.config_save_safe(cfg,"tmp",nullptr)==0;
+    config *cfg=api.app_config?api.app_config():nullptr;if(!cfg)return false;api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMinimumCompressionSpreadDb",spreadDb);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorMaximumCompressionRatio",maximumRatio);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterAllActiveSources",allActiveSources?1.0:0.0);api.config_set_double(cfg,"AccessibleStudio","SoundDoctorLimiterThresholdDb",limiterThresholdDb);return true;
 }
 
 static std::string SoundDoctorCommandLabel(){QByteArray text=SoundDoctor::T(SoundDoctor::COMMAND).toUtf8();return {text.constData(),size_t(text.size())};}

@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Tiflo.Info
 
+struct SettingsSnapshot {
+    config *cfg;
+    struct Entry {const char *section; const char *key; bool present; std::string value;};
+    std::vector<Entry> entries;
+    explicit SettingsSnapshot(config *target):cfg(target){}
+    void capture(const char *section,const char *key){
+        const char *value=api.config_get_string(cfg,section,key);
+        entries.push_back({section,key,api.config_has_user_value(cfg,section,key),value?value:""});
+    }
+    bool restore(){
+        for(const auto &entry:entries){
+            if(entry.present)api.config_set_string(cfg,entry.section,entry.key,entry.value.c_str());
+            else api.config_remove_value(cfg,entry.section,entry.key);
+        }
+        return api.config_save_safe(cfg,"tmp",nullptr)==0;
+    }
+};
 static bool CombosEqual(key_combo left,key_combo right){return left.key==right.key&&left.modifiers==right.modifiers;}
 static bool BindingListsEqual(const std::vector<key_combo> &left,const std::vector<key_combo> &right){return left.size()==right.size()&&std::equal(left.begin(),left.end(),right.begin(),CombosEqual);}
 static bool EditorDirty(){return std::any_of(hotkeys.begin(),hotkeys.end(),[](const Hotkey &hotkey){return !BindingListsEqual(hotkey.bindings,hotkey.originalBindings);});}
@@ -39,9 +56,21 @@ static bool ValidateEditorBindings(){
 
 static EditorSaveResult SaveEditorChanges(QWidget *parent){
     std::vector<size_t> changed;for(size_t index=0;index<hotkeys.size();++index)if(!BindingListsEqual(hotkeys[index].bindings,hotkeys[index].originalBindings))changed.push_back(index);if(changed.empty())return EditorSaveResult::Saved;
-    config *cfg=api.profile_config?api.profile_config():nullptr;auto rollback=[&]{bool rollbackConfiguration=false;for(size_t index:changed){Hotkey original=hotkeys[index];original.bindings=hotkeys[index].originalBindings;Persist(original,rollbackConfiguration);}if(rollbackConfiguration&&cfg)api.config_save_safe(cfg,"tmp",nullptr);if(api.frontend_save)api.frontend_save();};
-    bool configurationChanged=false;for(size_t index:changed)if(!Persist(hotkeys[index],configurationChanged)){rollback();QMessageBox::critical(parent,QStringLiteral("Accessible Studio"),LText(LocalText::PrepareSaveFailure));return EditorSaveResult::Failed;}
-    if(configurationChanged&&(!cfg||api.config_save_safe(cfg,"tmp",nullptr)!=0)){rollback();QMessageBox::critical(parent,QStringLiteral("Accessible Studio"),LText(LocalText::SaveFailure));return EditorSaveResult::Failed;}
+    config *cfg=api.profile_config?api.profile_config():nullptr;SettingsSnapshot before(cfg);
+    if(cfg)for(size_t index:changed)if(hotkeys[index].type==REG_FRONTEND)before.capture("Hotkeys",hotkeys[index].name.c_str());
+    auto rollback=[&]{
+        bool configurationChanged=false,ok=true;
+        for(size_t index:changed){
+            Hotkey original=hotkeys[index];
+            original.bindings=original.originalBindings;
+            if(!Persist(original,configurationChanged))ok=false;
+        }
+        if(cfg&&!before.restore())ok=false;
+        if(api.frontend_save)api.frontend_save();
+        return ok;
+    };
+    bool configurationChanged=false;for(size_t index:changed)if(!Persist(hotkeys[index],configurationChanged)){bool restored=rollback();QMessageBox::critical(parent,QStringLiteral("Accessible Studio"),LText(restored?LocalText::PrepareSaveFailure:LocalText::SaveFailure));return EditorSaveResult::Failed;}
+    if(configurationChanged&&(!cfg||api.config_save_safe(cfg,"tmp",nullptr)!=0)){bool restored=rollback();QMessageBox::critical(parent,QStringLiteral("Accessible Studio"),LText(restored?LocalText::SaveFailure:LocalText::PrepareSaveFailure));return EditorSaveResult::Failed;}
     if(api.frontend_save)api.frontend_save();for(size_t index:changed)hotkeys[index].originalBindings=hotkeys[index].bindings;return EditorSaveResult::Saved;
 }
 static void OpenAccessibleObsHotkey(void*,hotkey_id,obs_hotkey*,bool pressed){if(pressed&&PluginEventTarget())QMetaObject::invokeMethod(PluginEventTarget(),[]{ShowAccessibleToolsMenu();},Qt::QueuedConnection);}

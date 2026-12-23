@@ -4,7 +4,7 @@ Accessible Studio ajoute à OBS Studio sous Windows des commandes au clavier, de
 
 ## Installation et suppression
 
-Il faut Windows 10 ou 11 et OBS Studio 33.x, tous deux en 64 bits. Seule l’analyse d’image nécessite une clé API OpenAI. Les outils audio et les commandes au clavier fonctionnent sans clé.
+Il faut Windows 10 ou 11 et OBS Studio 33.x, tous deux en 64 bits. L’analyse d’image nécessite soit un forfait ChatGPT Plus ou Pro éligible connecté par **Continuer avec ChatGPT**, soit une clé API OpenAI. Les outils audio et les commandes au clavier ne nécessitent aucun des deux.
 
 1. Installez OBS depuis son [site officiel](https://obsproject.com/download).
 2. Fermez OBS, puis lancez le programme d’installation de la version d’Accessible Studio reçue.
@@ -17,11 +17,13 @@ Le module est installé dans `C:\ProgramData\obs-studio\plugins\accessible-studi
 
 **Mise à niveau :** installer Accessible Studio 2.0 sur Accessible Studio 1.x conserve les paramètres, raccourcis et la clé API, et déplace le fichier du module vers la structure OBS 33. Lors de la migration depuis l’ancien produit Accessible OBS Studio 1.0, ses paramètres, raccourcis, son cache et sa clé API sont supprimés. Les autres réglages et contenus OBS sont conservés.
 
-Pour désinstaller, fermez OBS puis utilisez les applications installées de Windows. La désinstallation conserve les paramètres et la clé. Supprimez d’abord celle-ci dans la gestion des clés API si vous ne souhaitez plus la garder.
+Pour désinstaller, fermez OBS puis utilisez les applications installées de Windows. La désinstallation conserve les paramètres et les identifiants OpenAI. Déconnectez ChatGPT ou supprimez la clé dans les **Paramètres OpenAI** avant la désinstallation si vous ne souhaitez pas les conserver.
+
+Choisissez « Annuler » dans la fenêtre de progression pour arrêter l’analyse du canevas. Si le compte ChatGPT sélectionné est indisponible, la requête s’arrête. Pour utiliser la facturation API, sélectionnez la clé API dans les paramètres OpenAI.
 
 ## Menus et aide
 
-Dans **Outils > Accessible Studio**, les outils audio regroupent la console de volume, Audible Meter, Sound Doctor et les paramètres audio avancés. Les outils vidéo regroupent les descriptions, la lecture de texte, les personnes et arrière-plans, la vérification visuelle et les clés API.
+Dans **Outils > Accessible Studio**, les outils audio regroupent la console de volume, Audible Meter, Sound Doctor et les paramètres audio avancés. Les outils vidéo regroupent les descriptions, la lecture de texte, les personnes et arrière-plans, la vérification visuelle et les Paramètres OpenAI.
 
 Le menu contient aussi l’éditeur de raccourcis et le manuel. Celui-ci s’ouvre dans le navigateur, dans la langue d’OBS si elle est disponible, sinon en anglais.
 
@@ -58,7 +60,7 @@ Les changements d’état terminés sont annoncés, ainsi que la perte puis le r
 
 ### Image
 
-Ces commandes nécessitent Internet et une clé API ; il n’est pas nécessaire de placer le focus sur l’aperçu.
+Ces commandes nécessitent Internet et un forfait ChatGPT connecté ou une clé API ; il n’est pas nécessaire de placer le focus sur l’aperçu.
 
 - F3 : description courte, limitée à 80 caractères.
 - Maj+F3 : description détaillée.
@@ -151,7 +153,7 @@ Avec Ctrl+M, placez le focus sur les commandes visibles d’une source lisible. 
 
 ## Description et correction d’image
 
-Enregistrez une clé dans les outils vidéo. Après validation, elle est stockée dans le Gestionnaire d’identification Windows pour votre compte. Elle n’est jamais affichée ; un remplacement raté conserve l’ancienne clé. Sa suppression demande confirmation.
+Ouvrez **Outils vidéo > Paramètres OpenAI**. Utilisez **Continuer avec ChatGPT** pour autoriser dans le navigateur un forfait Plus ou Pro éligible, ou enregistrez une clé API comme auparavant. Vous pouvez conserver les deux et choisir celui utilisé pour l’analyse. Les jetons ChatGPT sont chiffrés par la protection des données Windows ; les clés API restent dans le Gestionnaire d’identification. Vous pouvez aussi choisir le compte et le modèle, vous déconnecter et ouvrir les contrôles d’utilisation ChatGPT.
 
 Une commande d’image capture le rendu OBS et un clic confirme la demande. Une fenêtre WebView2 accessible présente les résultats. Chaque nouvelle réponse est annoncée une fois ; Copier le dernier résultat ne copie que celle-ci. À la fermeture, le focus est rétabli lorsque cela convient.
 
@@ -165,7 +167,7 @@ Après un ajustement au canevas, un contrôle supplémentaire peut évaluer la q
 
 ## Confidentialité et compatibilité
 
-L’analyse d’image envoie à OpenAI l’image, la langue OBS, les instructions et les questions. La clé sert à l’authentification, pas de contenu à analyser. Son propriétaire assume les frais API.
+L’analyse d’image envoie à OpenAI l’image, la langue OBS, les instructions et les questions. Les données d’authentification ne font pas partie du contenu analysé. Avec ChatGPT, les demandes éligibles utilisent l’allocation ou les crédits disponibles du forfait sélectionné ; avec une clé API, son propriétaire assume les frais API. Accessible Studio n’accède pas aux conversations ChatGPT.
 
 Accessible Studio 2.0 se charge uniquement avec OBS Studio 33.x. L’analyse de compatibilité pour les autres versions majeures d’OBS est désactivée dans cette version.
 

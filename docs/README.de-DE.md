@@ -6,7 +6,7 @@ Einzelheiten zu Messwerten und Filtern stehen in den [Fragen zu den Audiofunktio
 
 ## Installieren, aktualisieren und entfernen
 
-Vorausgesetzt werden Windows 10 oder 11 und OBS Studio 33.x, jeweils in der 64-Bit-Version. Einen OpenAI-API-Schlüssel benötigt nur die Bildanalyse. Audiowerkzeuge und Tastaturfunktionen arbeiten ohne Schlüssel.
+Vorausgesetzt werden Windows 10 oder 11 und OBS Studio 33.x, jeweils in der 64-Bit-Version. Die Bildanalyse benötigt entweder einen über **Mit ChatGPT fortfahren** verbundenen berechtigten ChatGPT-Plus- oder Pro-Tarif oder einen OpenAI-API-Schlüssel. Audiowerkzeuge und Tastaturfunktionen benötigen beides nicht.
 
 1. Installieren Sie OBS von der [offiziellen Downloadseite](https://obsproject.com/download).
 2. Schließen Sie OBS und starten Sie das Installationsprogramm Ihrer Accessible-Studio-Version.
@@ -19,11 +19,11 @@ Das Plugin liegt unter `C:\ProgramData\obs-studio\plugins\accessible-studio`. OB
 
 **Upgrade:** Die Installation von Accessible Studio 2.0 über Accessible Studio 1.x behält Einstellungen, Tastenkombinationen und API-Schlüssel bei und verschiebt die Plugin-Datei in die OBS-33-Struktur. Beim Umstieg vom älteren Produkt Accessible OBS Studio 1.0 werden dessen Plugin-Einstellungen, Tastenkombinationen, Cache und API-Schlüssel entfernt. Andere OBS-Einstellungen und Inhalte bleiben erhalten.
 
-Zum Deinstallieren schließen Sie OBS und entfernen Accessible Studio über die installierten Apps von Windows. Einstellungen und API-Schlüssel bleiben dabei erhalten. Einen nicht mehr benötigten Schlüssel entfernen Sie vorher über die API-Schlüsselverwaltung.
+Zum Deinstallieren schließen Sie OBS und entfernen Accessible Studio über die installierten Apps von Windows. Einstellungen und OpenAI-Anmeldedaten bleiben dabei erhalten. Melden Sie sich vorher in den **OpenAI-Einstellungen** ab oder löschen Sie dort einen nicht mehr benötigten Schlüssel, wenn diese Daten nicht erhalten bleiben sollen.
 
 ## Befehle und Hilfe finden
 
-Unter **Werkzeuge > Accessible Studio** finden Sie **Audiowerkzeuge** mit Lautstärkekonsole, Audible Meter, Sound Doctor und erweiterten Audioeinstellungen. **Videowerkzeuge** enthält Bildbeschreibungen, Text lesen, Personen und Hintergründe, die visuelle Prüfung und die API-Schlüsselverwaltung.
+Unter **Werkzeuge > Accessible Studio** finden Sie **Audiowerkzeuge** mit Lautstärkekonsole, Audible Meter, Sound Doctor und erweiterten Audioeinstellungen. **Videowerkzeuge** enthält Bildbeschreibungen, Text lesen, Personen und Hintergründe, die visuelle Prüfung und die OpenAI-Einstellungen.
 
 Dort stehen außerdem der Tastenkombinations-Editor und **Benutzerhandbuch öffnen** bereit. Das Handbuch öffnet sich im Browser in der OBS-Sprache, sofern vorhanden, sonst auf Englisch.
 
@@ -60,7 +60,7 @@ Abgeschlossene Statusänderungen sowie Verbindungsabbruch und Wiederverbindung d
 
 ### Bildanalyse
 
-Diese Befehle benötigen API-Schlüssel und Internetzugang. Die Vorschau muss nicht fokussiert sein.
+Diese Befehle benötigen Internetzugang und entweder einen verbundenen ChatGPT-Tarif oder einen API-Schlüssel. Die Vorschau muss nicht fokussiert sein.
 
 - F3: Kurzbeschreibung mit höchstens 80 Zeichen.
 - Umschalt+F3: ausführliche Beschreibung.
@@ -155,7 +155,9 @@ Strg+M fokussiert sichtbare Mediensteuerungen. Dort springen Links/Rechts um 5 S
 
 ## Bilder beschreiben und prüfen
 
-Speichern Sie einen API-Schlüssel über die Videowerkzeuge. Er wird geprüft und für Ihr Windows-Konto in der Windows-Anmeldeinformationsverwaltung gespeichert, aber nie angezeigt. Eine fehlgeschlagene Ersetzung bewahrt den bisherigen Schlüssel; Löschen erfordert Bestätigung.
+Öffnen Sie **Videowerkzeuge > OpenAI-Einstellungen**. Mit **Mit ChatGPT fortfahren** autorisieren Sie im Browser einen berechtigten Plus- oder Pro-Tarif; alternativ können Sie weiterhin einen API-Schlüssel speichern. Beides kann parallel eingerichtet und für die Bildanalyse ausgewählt werden. ChatGPT-Token werden mit dem Windows-Datenschutz verschlüsselt; API-Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung. Die Einstellungen bieten außerdem Kontowahl, Modellauswahl, Abmeldung und einen Link zur ChatGPT-Nutzungsverwaltung.
+
+Wählen Sie im Fortschrittsdialog „Abbrechen“, um die Leinwandanalyse zu beenden. Ist das ausgewählte ChatGPT-Konto nicht verfügbar, endet die Anfrage. Wählen Sie für die API-Abrechnung den API-Schlüssel in den OpenAI-Einstellungen.
 
 Ein Bildbefehl erfasst das gerenderte OBS-Bild. Ein Klick bestätigt den Auftrag. Ergebnisse erscheinen in einem zugänglichen WebView2-Fenster; neue Antworten werden einmal angesagt. Beim Schließen wird der Fokus nach Möglichkeit zurückgegeben. **Neuestes Ergebnis kopieren** kopiert nur die letzte Antwort.
 
@@ -169,7 +171,7 @@ Nach dem Einpassen kann eine weitere Bildanalyse die Qualität prüfen. Bei schl
 
 ## Datenschutz und Kompatibilität
 
-Die Bildanalyse sendet Bild, OBS-Sprache, Anweisungen und Rückfragen an OpenAI. Der Schlüssel dient der Anmeldung, nicht als Analyseinhalt. API-Kosten trägt der Schlüsselinhaber.
+Die Bildanalyse sendet Bild, OBS-Sprache, Anweisungen und Rückfragen an OpenAI. Anmeldedaten sind kein Analyseinhalt. Bei ChatGPT-Anmeldung werden berechtigte Anfragen über das Kontingent oder verfügbare Guthaben des gewählten Tarifs abgerechnet; bei einem API-Schlüssel trägt dessen Inhaber die API-Kosten. Accessible Studio erhält keinen Zugriff auf ChatGPT-Unterhaltungen.
 
 Accessible Studio 2.0 wird nur mit OBS Studio 33.x geladen. Die Kompatibilitätsanalyse für andere OBS-Hauptversionen ist in dieser Version deaktiviert.
 

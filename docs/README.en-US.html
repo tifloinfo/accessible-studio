@@ -58,7 +58,7 @@
 <li><a href="#section-11">Troubleshooting</a></li>
 <li><a href="#section-12">Project and license</a></li></ul></nav>
 <h2 id="section-1">Install, update, or remove</h2>
-<p>You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 33.x. An OpenAI API key is needed only for canvas analysis. Audio tools and keyboard features work without one.</p>
+<p>You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 33.x. Canvas analysis needs either an eligible ChatGPT Plus or Pro plan connected through <strong>Continue with ChatGPT</strong>, or an OpenAI API key. Audio tools and keyboard features need neither.</p>
 <ol>
 <li>Install OBS from the <a href="https://obsproject.com/download">official download page</a>.</li>
 <li>Close OBS and run the installer supplied with your Accessible Studio release or test build.</li>
@@ -68,9 +68,9 @@
 <p>Setup stops if OBS is missing, damaged, or is not version 33.x. It offers the <a href="https://github.com/tifloinfo/accessible-studio/releases/latest">latest plugin release</a> when a newer OBS major version is present. Setup asks you to close OBS; it never terminates OBS automatically.</p>
 <p>Files go in <code>C:\ProgramData\obs-studio\plugins\accessible-studio</code>. OBS and Qt files are not replaced. No desktop shortcut is created. The final installer page can open the manual in the selected language.</p>
 <p><strong>Upgrading:</strong> Installing Accessible Studio 2.0 over Accessible Studio 1.x preserves settings, shortcuts, and the stored API key while moving the plugin binary into the OBS 33 plugin layout. When upgrading from the older product named Accessible OBS Studio 1.0, Setup removes that old plugin and its plugin-specific settings, shortcuts, cache, and stored API key. Other OBS settings and content remain intact.</p>
-<p>To uninstall, close OBS and remove Accessible Studio through Windows Installed Apps. Uninstalling preserves settings and the stored API key. To delete the key, use <strong>Manage OpenAI API Keys</strong> before uninstalling.</p>
+<p>To uninstall, close OBS and remove Accessible Studio through Windows Installed Apps. Uninstalling preserves settings and OpenAI credentials. Use <strong>OpenAI Settings</strong> to sign out or delete a stored key before uninstalling if you do not want them retained.</p>
 <h2 id="section-2">Find commands and help</h2>
-<p>Open <strong>Tools &gt; Accessible Studio</strong>. <strong>Audio Tools</strong> contains Accessible Volume Console, Audible Meter, Sound Doctor, and Advanced Sound Settings. <strong>Video Tools</strong> contains the canvas descriptions, Read Text, People and Backgrounds, Visual Checker, and Manage OpenAI API Keys.</p>
+<p>Open <strong>Tools &gt; Accessible Studio</strong>. <strong>Audio Tools</strong> contains Accessible Volume Console, Audible Meter, Sound Doctor, and Advanced Sound Settings. <strong>Video Tools</strong> contains the canvas descriptions, Read Text, People and Backgrounds, Visual Checker, and OpenAI Settings.</p>
 <p>The main menu also has <strong>Keyboard Shortcut Editor</strong> and <strong>Open User Manual</strong>. The manual opens in your browser, in the OBS interface language when available and English otherwise.</p>
 <h2 id="section-3">Default shortcuts</h2>
 <p>Existing conflicts or your own changes may leave a command with another shortcut or none.</p>
@@ -100,7 +100,7 @@
 </ul>
 <p>Completed output changes are announced, as are stream disconnection and recovery.</p>
 <h3>Inspect the picture</h3>
-<p>These commands need an API key and Internet access. Preview does not need focus.</p>
+<p>These commands need Internet access and either a connected ChatGPT plan or an API key. Preview does not need focus.</p>
 <ul>
 <li>F3: short description, up to 80 characters.</li>
 <li>Shift+F3: detailed description.</li>
@@ -185,7 +185,8 @@
 </ul>
 <p>Other controls keep their normal key behavior.</p>
 <h2 id="section-9">Describe and check the picture</h2>
-<p>Save a key through <strong>Video Tools &gt; Manage OpenAI API Keys</strong>. After validation, Windows Credential Manager stores it for your Windows account. A stored key is never displayed. Failed replacement leaves the existing key intact; removal requires confirmation.</p>
+<p>Open <strong>Video Tools &gt; OpenAI Settings</strong>. Choose <strong>Continue with ChatGPT</strong> to authorize an eligible Plus or Pro plan in your browser, or save an API key as before. You can keep both and select which one canvas analysis uses. ChatGPT tokens are encrypted for your Windows account with Windows Data Protection; API keys remain in Windows Credential Manager. The settings also support multiple ChatGPT accounts, model selection, sign-out, and a link to ChatGPT usage controls.</p>
+<p>Choose Cancel in the progress dialog to stop canvas analysis. If the selected ChatGPT account is unavailable, the request stops. To use API billing, select the API key in OpenAI Settings.</p>
 <p>A canvas shortcut captures the rendered OBS image. A click confirms the request. Results open in an accessible WebView2 window; closing it restores focus when appropriate. New answers are announced once. <strong>Copy Latest Result</strong> copies only the latest answer.</p>
 <p>Ask image-related follow-up questions or choose available preset descriptions. These reuse the image conversation. Closing the window or starting a new capture ends that conversation. <strong>Check Again</strong> submits a fresh frame to compare changes.</p>
 <p>Visual Checker rates visible problems by their effect on viewers. It checks lighting, framing, cropping, scale, blur, grain, blank captures, obstructions, and distracting backgrounds. It does not judge wording, facts, opinions, spelling, or caption meaning. Text matters only when its visual presentation is a problem. Ordinary Zoom controls or borders alone do not establish that a meeting is windowed.</p>
@@ -195,13 +196,13 @@
 <p>After Fit to Canvas, a further image check can assess enlargement quality. If quality is unacceptable or cannot be confirmed, recovery restores captured transforms and centers the source only when the scene and transforms still match the expected state. It does not invoke general Undo after the network wait or overwrite intervening edits. The online quality check is skipped in Studio Mode because Preview and Program can differ.</p>
 <h2 id="section-10">Compatibility, privacy, and cost</h2>
 <p>Accessible Studio 2.0 loads only in OBS Studio 33.x. Compatibility analysis for other OBS major versions is disabled in this release.</p>
-<p>Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. The key authenticates requests; it is not analysis content. API charges are the key owner&#39;s responsibility.</p>
+<p>Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. Authentication data is not analysis content. With <strong>Continue with ChatGPT</strong>, eligible requests use the selected account&#39;s ChatGPT plan allowance or available credits; with an API key, API charges remain the key owner&#39;s responsibility. Neither method gives Accessible Studio access to ChatGPT conversations.</p>
 <p>Audio tools work locally with fixed-size level statistics in memory. They do not record or transmit audio or save measurement histories. Preferences and input-warning opt-outs are retained. The plugin includes no advertising or telemetry.</p>
 <h2 id="section-11">Troubleshooting</h2>
 <ul>
 <li><strong>Plugin missing:</strong> check OBS is 64-bit and was closed during installation.</li>
 <li><strong>Shortcut unavailable:</strong> check the shortcut editor, OBS Hotkeys, conflicts, and Hotkey Focus Behavior.</li>
-<li><strong>No API key:</strong> open Manage OpenAI API Keys; other features remain available.</li>
+<li><strong>No OpenAI authentication:</strong> open OpenAI Settings and connect ChatGPT or save an API key; other features remain available.</li>
 <li><strong>No Media Controls:</strong> select a playable source and make its controls visible.</li>
 <li><strong>Results window unavailable:</strong> repair WebView2 or rerun Setup with Internet access.</li>
 <li><strong>Two volume numbers in JAWS:</strong> use the value followed by “dB”; see Adjust source volume.</li>

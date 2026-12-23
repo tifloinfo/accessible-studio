@@ -56,7 +56,7 @@
 <li><a href="#section-10">Privacidad y compatibilidad</a></li>
 <li><a href="#section-11">Solución de problemas y licencia</a></li></ul></nav>
 <h2 id="section-1">Instalar, actualizar y desinstalar</h2>
-<p>Se necesitan Windows 10 u 11 y OBS Studio 33.x, ambos de 64 bits. Solo el análisis visual requiere una clave API de OpenAI. El audio y los atajos funcionan sin ella.</p>
+<p>Se necesitan Windows 10 u 11 y OBS Studio 33.x, ambos de 64 bits. El análisis visual requiere un plan ChatGPT Plus o Pro apto conectado mediante <strong>Continuar con ChatGPT</strong>, o una clave API de OpenAI. El audio y los atajos no requieren ninguno.</p>
 <ol>
 <li>Instale OBS desde su <a href="https://obsproject.com/download">página oficial</a>.</li>
 <li>Cierre OBS y ejecute el instalador de la versión de Accessible Studio que haya recibido.</li>
@@ -68,7 +68,7 @@
 <p><strong>Actualización:</strong> instalar Accessible Studio 2.0 sobre Accessible Studio 1.x conserva los ajustes, atajos y la clave API, y mueve el archivo del complemento a la estructura de OBS 33. Al migrar desde el producto anterior Accessible OBS Studio 1.0, se eliminan sus ajustes, atajos, caché y clave API. El resto de ajustes y contenidos de OBS se conserva.</p>
 <p>Para desinstalar, cierre OBS y quite Accessible Studio desde las aplicaciones instaladas de Windows. Los ajustes y la clave se conservan. Si quiere borrar la clave, hágalo antes desde su administración en el complemento.</p>
 <h2 id="section-2">Encontrar comandos y ayuda</h2>
-<p>En <strong>Herramientas &gt; Accessible Studio</strong>, las herramientas de audio incluyen la consola de volumen, Audible Meter, Sound Doctor y los ajustes avanzados de audio. Las herramientas de vídeo incluyen descripciones, lectura de texto, personas y fondos, comprobación visual y administración de claves API.</p>
+<p>En <strong>Herramientas &gt; Accessible Studio</strong>, las herramientas de audio incluyen la consola de volumen, Audible Meter, Sound Doctor y los ajustes avanzados de audio. Las herramientas de vídeo incluyen descripciones, lectura de texto, personas y fondos, comprobación visual y Configuración de OpenAI.</p>
 <p>También encontrará el editor de atajos y el manual. El manual se abre en el navegador en el idioma de OBS, si está disponible; de lo contrario, en inglés.</p>
 <h2 id="section-3">Atajos predeterminados</h2>
 <p>Los conflictos existentes o sus propias asignaciones pueden cambiar estos atajos.</p>
@@ -98,7 +98,7 @@
 </ul>
 <p>Se anuncian los cambios de estado completados y la desconexión y recuperación de la transmisión.</p>
 <h3>Imagen</h3>
-<p>Estos comandos necesitan clave API e Internet. No es necesario enfocar la vista previa.</p>
+<p>Estos comandos necesitan Internet y un plan de ChatGPT conectado o una clave API. No es necesario enfocar la vista previa.</p>
 <ul>
 <li>F3: descripción breve, de hasta 80 caracteres.</li>
 <li>Mayús+F3: descripción detallada.</li>
@@ -163,14 +163,15 @@
 <h2 id="section-8">Desplazarse por archivos multimedia</h2>
 <p>Ctrl+M enfoca los controles visibles de una fuente reproducible. Izquierda/Derecha retrocede/avanza 5 segundos; Mayús+Izquierda/Derecha, un minuto; Re Pág/Av Pág, 5 minutos. Fuera de esos controles no se cambia el funcionamiento de las teclas.</p>
 <h2 id="section-9">Describir y corregir imágenes</h2>
-<p>Guarde una clave en las herramientas de vídeo. Tras validarla, se almacena para su cuenta en el Administrador de credenciales de Windows. Nunca se muestra; un reemplazo fallido conserva la anterior. Borrarla requiere confirmación.</p>
+<p>Abra <strong>Herramientas de vídeo &gt; Configuración de OpenAI</strong>. Use <strong>Continuar con ChatGPT</strong> para autorizar en el navegador un plan Plus o Pro apto, o guarde una clave API como antes. Puede conservar ambos y elegir cuál usa el análisis visual. Los tokens de ChatGPT se cifran mediante Protección de datos de Windows; las claves API permanecen en el Administrador de credenciales. También puede seleccionar cuenta y modelo, cerrar sesión y abrir los controles de uso de ChatGPT.</p>
+<p>Elija «Cancelar» en el cuadro de progreso para detener el análisis del lienzo. Si la cuenta de ChatGPT seleccionada no está disponible, la solicitud se detiene. Para usar la facturación de la API, seleccione la clave de API en la configuración de OpenAI.</p>
 <p>Un comando visual captura la imagen renderizada por OBS. Un clic confirma la solicitud. Los resultados aparecen en una ventana WebView2 accesible; cada respuesta nueva se anuncia una vez. Copiar el último resultado copia solo esa respuesta. Al cerrar se restaura el foco cuando corresponde.</p>
 <p>Las preguntas relacionadas con la imagen y las descripciones ofrecidas reutilizan la conversación. Cerrar o iniciar una captura nueva la termina. Comprobar de nuevo envía una imagen nueva para comparar.</p>
 <p>La comprobación visual analiza luz, encuadre, tamaño, desenfoque, ruido, capturas vacías y obstrucciones. No juzga contenido, opiniones ni ortografía. El texto se evalúa solo por su presentación visual. Los bordes y controles habituales de Zoom no bastan para afirmar que está en modo ventana.</p>
 <p>Las correcciones propuestas permiten elegir una fuente de vídeo y una transformación con su riesgo. Con una sola fuente se omite su selección. Usted aprueba una corrección cada vez. No se ofrece estirar a pantalla completa ni controlar audio, salidas, credenciales, comandos arbitrarios o borrado de escenas.</p>
 <p>Tras ajustar al lienzo, una comprobación adicional puede evaluar la calidad. Si es mala o incierta, solo se restauran las transformaciones guardadas y se centra la fuente cuando la escena y su estado siguen coincidiendo. No se ejecuta un Deshacer general que borre cambios hechos durante la espera. En modo Estudio se omite esta comprobación en línea porque vista previa y programa pueden diferir.</p>
 <h2 id="section-10">Privacidad y compatibilidad</h2>
-<p>El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. La clave autentica las solicitudes; no es contenido del análisis. Su propietario asume los costes API.</p>
+<p>El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. Los datos de autenticación no forman parte del análisis. Con ChatGPT, las solicitudes aptas usan la asignación o los créditos disponibles del plan seleccionado; con una clave API, su propietario asume los costes API. Accessible Studio no obtiene acceso a las conversaciones de ChatGPT.</p>
 <p>Accessible Studio 2.0 solo se carga con OBS Studio 33.x. El análisis de compatibilidad para otras versiones principales de OBS está desactivado en esta versión.</p>
 <p>Las herramientas de audio trabajan localmente sin grabar o transmitir audio ni guardar historial de mediciones. Conservan preferencias y exclusiones. No hay publicidad ni telemetría.</p>
 <h2 id="section-11">Solución de problemas y licencia</h2>

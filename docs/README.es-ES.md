@@ -4,7 +4,7 @@ Accessible Studio añade navegación por teclado, avisos hablados, herramientas 
 
 ## Instalar, actualizar y desinstalar
 
-Se necesitan Windows 10 u 11 y OBS Studio 33.x, ambos de 64 bits. Solo el análisis visual requiere una clave API de OpenAI. El audio y los atajos funcionan sin ella.
+Se necesitan Windows 10 u 11 y OBS Studio 33.x, ambos de 64 bits. El análisis visual requiere un plan ChatGPT Plus o Pro apto conectado mediante **Continuar con ChatGPT**, o una clave API de OpenAI. El audio y los atajos no requieren ninguno.
 
 1. Instale OBS desde su [página oficial](https://obsproject.com/download).
 2. Cierre OBS y ejecute el instalador de la versión de Accessible Studio que haya recibido.
@@ -21,7 +21,7 @@ Para desinstalar, cierre OBS y quite Accessible Studio desde las aplicaciones in
 
 ## Encontrar comandos y ayuda
 
-En **Herramientas > Accessible Studio**, las herramientas de audio incluyen la consola de volumen, Audible Meter, Sound Doctor y los ajustes avanzados de audio. Las herramientas de vídeo incluyen descripciones, lectura de texto, personas y fondos, comprobación visual y administración de claves API.
+En **Herramientas > Accessible Studio**, las herramientas de audio incluyen la consola de volumen, Audible Meter, Sound Doctor y los ajustes avanzados de audio. Las herramientas de vídeo incluyen descripciones, lectura de texto, personas y fondos, comprobación visual y Configuración de OpenAI.
 
 También encontrará el editor de atajos y el manual. El manual se abre en el navegador en el idioma de OBS, si está disponible; de lo contrario, en inglés.
 
@@ -58,7 +58,7 @@ Se anuncian los cambios de estado completados y la desconexión y recuperación 
 
 ### Imagen
 
-Estos comandos necesitan clave API e Internet. No es necesario enfocar la vista previa.
+Estos comandos necesitan Internet y un plan de ChatGPT conectado o una clave API. No es necesario enfocar la vista previa.
 
 - F3: descripción breve, de hasta 80 caracteres.
 - Mayús+F3: descripción detallada.
@@ -151,7 +151,9 @@ Ctrl+M enfoca los controles visibles de una fuente reproducible. Izquierda/Derec
 
 ## Describir y corregir imágenes
 
-Guarde una clave en las herramientas de vídeo. Tras validarla, se almacena para su cuenta en el Administrador de credenciales de Windows. Nunca se muestra; un reemplazo fallido conserva la anterior. Borrarla requiere confirmación.
+Abra **Herramientas de vídeo > Configuración de OpenAI**. Use **Continuar con ChatGPT** para autorizar en el navegador un plan Plus o Pro apto, o guarde una clave API como antes. Puede conservar ambos y elegir cuál usa el análisis visual. Los tokens de ChatGPT se cifran mediante Protección de datos de Windows; las claves API permanecen en el Administrador de credenciales. También puede seleccionar cuenta y modelo, cerrar sesión y abrir los controles de uso de ChatGPT.
+
+Elija «Cancelar» en el cuadro de progreso para detener el análisis del lienzo. Si la cuenta de ChatGPT seleccionada no está disponible, la solicitud se detiene. Para usar la facturación de la API, seleccione la clave de API en la configuración de OpenAI.
 
 Un comando visual captura la imagen renderizada por OBS. Un clic confirma la solicitud. Los resultados aparecen en una ventana WebView2 accesible; cada respuesta nueva se anuncia una vez. Copiar el último resultado copia solo esa respuesta. Al cerrar se restaura el foco cuando corresponde.
 
@@ -165,7 +167,7 @@ Tras ajustar al lienzo, una comprobación adicional puede evaluar la calidad. Si
 
 ## Privacidad y compatibilidad
 
-El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. La clave autentica las solicitudes; no es contenido del análisis. Su propietario asume los costes API.
+El análisis visual envía a OpenAI imagen, idioma de OBS, instrucciones y preguntas. Los datos de autenticación no forman parte del análisis. Con ChatGPT, las solicitudes aptas usan la asignación o los créditos disponibles del plan seleccionado; con una clave API, su propietario asume los costes API. Accessible Studio no obtiene acceso a las conversaciones de ChatGPT.
 
 Accessible Studio 2.0 solo se carga con OBS Studio 33.x. El análisis de compatibilidad para otras versiones principales de OBS está desactivado en esta versión.
 

@@ -91,9 +91,27 @@ class AdvancedSoundSettingsDialog final:public QDialog{
         compressionSpread_->setValue(8.0);maximumRatio_->setCurrentIndex(maximumRatio_->findData(3.0));limiterSources_->setCurrentIndex(0);limiterCeiling_->setValue(-3.0);MarkChanged();
     }
     bool SaveAll(){
-        if(!SaveAudibleMeterSettings(warningLevel_->value(),warningTime_->value(),peakMargin_->value(),maximumReduction_->value())){QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(LocalText::AudibleMeterSettingsSaveFailure));return false;}
-        if(!SaveAudibleMeterInputStopList(stoppedSources_)){QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(LocalText::StopListSaveFailure));return false;}
-        if(!SaveSoundDoctorSettings(compressionSpread_->value(),maximumRatio_->currentData().toDouble(),limiterSources_->currentData().toBool(),limiterCeiling_->value())){QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(LocalText::SoundDoctorSettingsSaveFailure));return false;}
+        config *cfg=api.app_config();
+        if(!cfg)return false;
+        SettingsSnapshot before(cfg);
+        for(const char *key:{"AudibleMeterOutputWarningCustomized","AudibleMeterOutputWarningDb","AudibleMeterWarningSeconds","AudibleMeterPeakSafetyMarginDb","AudibleMeterMaximumReductionDb","SoundDoctorMinimumCompressionSpreadDb","SoundDoctorMaximumCompressionRatio","SoundDoctorLimiterAllActiveSources","SoundDoctorLimiterThresholdDb"})before.capture("AccessibleStudio",key);
+        LocalText failure=LocalText::AudibleMeterSettingsSaveFailure;
+        bool saved=StageAudibleMeterSettings(warningLevel_->value(),warningTime_->value(),peakMargin_->value(),maximumReduction_->value());
+        if(saved){
+            failure=LocalText::SoundDoctorSettingsSaveFailure;
+            saved=StageSoundDoctorSettings(compressionSpread_->value(),maximumRatio_->currentData().toDouble(),limiterSources_->currentData().toBool(),limiterCeiling_->value());
+        }
+        if(saved)saved=api.config_save_safe(cfg,"tmp",nullptr)==0;
+        if(saved){
+            failure=LocalText::StopListSaveFailure;
+            saved=SaveAudibleMeterInputStopList(stoppedSources_);
+        }
+        if(!saved){
+            bool restored=before.restore();
+            QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(restored?failure:LocalText::SaveFailure));
+            return false;
+        }
+        ApplySavedMeterSettings();
         changed_=false;apply_->setEnabled(false);return true;
     }
 public:
@@ -136,7 +154,19 @@ class QtHotkeyEditorDialog final:public QDialog{
     void editSelected(){int selected=selectedIndex();if(selected<0){QApplication::beep();return;}QtHotkeyAssignmentDialog dialog(static_cast<size_t>(selected),this);if(dialog.exec()==QDialog::Accepted)updateVisibleItems();}
     void removeSelected(){int selected=selectedIndex();if(selected<0){QApplication::beep();return;}if(hotkeys[static_cast<size_t>(selected)].bindings.empty()){announce(LText(LocalText::NoShortcutsToRemove));QApplication::beep();return;}QString command=commands->currentItem()->data(COMMAND_TEXT_ROLE).toString();hotkeys[static_cast<size_t>(selected)].bindings.clear();updateCurrentItem();setStatus(LText(LocalText::RemovedAllShortcuts).arg(command));}
     bool dirty() const{return EditorDirty()||allowObsHotkeyControl->isChecked()!=originalAllowObsHotkeyControl;}
-    bool saveAll(){if(editingGeneration!=obsEditingGeneration||editingProfile!=api.profile_config()||!ValidateEditorBindings()){QMessageBox::warning(this,QStringLiteral("Accessible Studio"),ReliabilityText::StaleEditor());return false;}if(SaveEditorChanges(this)!=EditorSaveResult::Saved)return false;bool allow=allowObsHotkeyControl->isChecked();if(allow!=originalAllowObsHotkeyControl&&!SaveObsHotkeyManagementPreference(allow)){QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(LocalText::HotkeyPolicySaveFailure));return false;}originalAllowObsHotkeyControl=allow;return true;}
+    bool saveAll(){if(editingGeneration!=obsEditingGeneration||editingProfile!=api.profile_config()||!ValidateEditorBindings()){QMessageBox::warning(this,QStringLiteral("Accessible Studio"),ReliabilityText::StaleEditor());return false;}bool allow=allowObsHotkeyControl->isChecked();
+        if(allow==originalAllowObsHotkeyControl)return SaveEditorChanges(this)==EditorSaveResult::Saved;
+        config *cfg=api.app_config();if(!cfg)return false;
+        SettingsSnapshot before(cfg);
+        before.capture("AccessibleStudio","AllowObsToManageHotkeysOutsideObs");
+        before.capture("General","HotkeyFocusType");
+        bool policySaved=SaveObsHotkeyManagementPreference(allow);
+        if(!policySaved||SaveEditorChanges(this)!=EditorSaveResult::Saved){
+            bool restored=before.restore();ApplyHotkeyFocusPolicy();
+            if(!policySaved||!restored)QMessageBox::critical(this,QStringLiteral("Accessible Studio"),LText(LocalText::HotkeyPolicySaveFailure));
+            return false;
+        }
+        originalAllowObsHotkeyControl=allow;return true;}
     void discard(){for(Hotkey &hotkey:hotkeys)hotkey.bindings=hotkey.originalBindings;allowObsHotkeyControl->setChecked(originalAllowObsHotkeyControl);}
 protected:
     void closeEvent(QCloseEvent *event) override{

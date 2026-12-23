@@ -262,7 +262,7 @@ static void ShowSuggestedFixes(const std::vector<std::string> &allowed){
     QListWidgetItem *item=list->currentItem();QString actionId=item?item->data(Qt::UserRole).toString():QString();QAction *action=item?obsMainWindow->findChild<QAction*>(actionId):nullptr;QString result;if(action&&action->isEnabled()){if(actionId==QStringLiteral("actionFitToScreen")){QAbstractItemView *sources=obsMainWindow->findChild<QAbstractItemView*>(QStringLiteral("sources"));pendingFitSource=sources?QPersistentModelIndex(sources->currentIndex()):QPersistentModelIndex();pendingFitGeneration=obsEditingGeneration;pendingFitBefore=CurrentTransformSnapshot();if(pendingFitBefore.isEmpty()){ClearPendingFit();QMessageBox::warning(obsMainWindow,QStringLiteral("Accessible Studio"),LText(LocalText::UnavailableAction));return;}action->trigger();pendingFitAfter=CurrentTransformSnapshot();if(api.studio_mode_active()){ClearPendingFit();QMessageBox::information(obsMainWindow,QStringLiteral("Accessible Studio"),ReliabilityText::PreviewFit());return;}if(!StartFitQualityValidation())FinishFitQualityValidation(false);return;}action->trigger();result=LText(LocalText::Applied).arg(item->text())+QStringLiteral("\n\n")+LText(LocalText::Undo);}else result=item?LText(LocalText::Skipped).arg(item->text()):LText(LocalText::NoActionsApplied);QMessageBox::information(obsMainWindow,QStringLiteral("Accessible Studio"),result);
 }
 
-static constexpr const char *ACCESSIBLE_OBS_BUILD_ID="2.0.0";
+static constexpr const char *ACCESSIBLE_OBS_BUILD_ID="2.0.1";
 static constexpr const char *SHORTCUT_DEFAULTS_SCHEMA="4";
 
 static void LoadSavedBinding(hotkey_id id,const char *name){
@@ -296,8 +296,33 @@ static void ReviewKeyboardShortcutConflicts(){
     bool hasConflicts=std::any_of(plans.begin(),plans.end(),[](const PlannedShortcut &plan){return !plan.conflicts.empty();});ConflictChoice choice;config *global=api.app_config?api.app_config():nullptr;const char *suppressed=global?api.config_get_string(global,"AccessibleStudio","ShortcutPromptSuppressedBuild"):nullptr;if(hasConflicts&&suppressed&&strcmp(suppressed,ACCESSIBLE_OBS_BUILD_ID)==0){const char *policy=api.config_get_string(global,"AccessibleStudio","ShortcutConflictPolicy");choice.policy=policy&&strcmp(policy,"replace")==0?ConflictPolicy::Replace:ConflictPolicy::Keep;choice.suppress=true;}else if(hasConflicts)choice=ShowConflictChoice();
     std::vector<Hotkey> originals=collector.values;std::vector<size_t> touched;auto touch=[&](size_t index){if(std::find(touched.begin(),touched.end(),index)==touched.end())touched.push_back(index);};if(choice.policy==ConflictPolicy::Replace)for(const PlannedShortcut &plan:plans)for(size_t index:plan.conflicts){touch(index);auto &bindings=collector.values[index].bindings;bindings.erase(std::remove_if(bindings.begin(),bindings.end(),[&](key_combo binding){return CombosEqual(binding,plan.combo);}),bindings.end());}
     for(const PlannedShortcut &plan:plans){if(!plan.conflicts.empty()&&choice.policy==ConflictPolicy::Keep)continue;touch(plan.target);collector.values[plan.target].bindings={plan.combo};}
-    bool configurationChanged=false,ok=true;for(size_t index:touched)if(!Persist(collector.values[index],configurationChanged)){ok=false;break;}if(ok&&configurationChanged)ok=api.config_save_safe(profile,"tmp",nullptr)==0;if(ok&&api.frontend_save)api.frontend_save();if(!ok){bool rollbackConfiguration=false;for(size_t index:touched)Persist(originals[index],rollbackConfiguration);if(rollbackConfiguration)api.config_save_safe(profile,"tmp",nullptr);if(api.frontend_save)api.frontend_save();QMessageBox::critical(obsMainWindow,QStringLiteral("Accessible Studio"),CText(CanvasText::ConflictSaveFailed));return;}
-    api.config_set_string(profile,"AccessibleStudio","ShortcutDefaultsSchema",SHORTCUT_DEFAULTS_SCHEMA);api.config_set_string(profile,"AccessibleStudio","ShortcutReviewBuild",ACCESSIBLE_OBS_BUILD_ID);api.config_save_safe(profile,"tmp",nullptr);if(choice.suppress&&global){api.config_set_string(global,"AccessibleStudio","ShortcutPromptSuppressedBuild",ACCESSIBLE_OBS_BUILD_ID);api.config_set_string(global,"AccessibleStudio","ShortcutConflictPolicy",choice.policy==ConflictPolicy::Replace?"replace":"keep");api.config_save_safe(global,"tmp",nullptr);}
+    SettingsSnapshot previousProfile(profile),previousPolicy(global);
+    previousProfile.capture("AccessibleStudio","ShortcutDefaultsSchema");
+    previousProfile.capture("AccessibleStudio","ShortcutReviewBuild");
+    for(size_t index:touched)if(originals[index].type==REG_FRONTEND)previousProfile.capture("Hotkeys",originals[index].name.c_str());
+    bool configurationChanged=false,ok=true;
+    for(size_t index:touched)if(!Persist(collector.values[index],configurationChanged)){ok=false;break;}
+    if(ok){
+        api.config_set_string(profile,"AccessibleStudio","ShortcutDefaultsSchema",SHORTCUT_DEFAULTS_SCHEMA);
+        api.config_set_string(profile,"AccessibleStudio","ShortcutReviewBuild",ACCESSIBLE_OBS_BUILD_ID);
+        ok=api.config_save_safe(profile,"tmp",nullptr)==0;
+    }
+    bool policyTouched=ok&&choice.suppress&&global;
+    if(policyTouched){
+        previousPolicy.capture("AccessibleStudio","ShortcutPromptSuppressedBuild");
+        previousPolicy.capture("AccessibleStudio","ShortcutConflictPolicy");
+        api.config_set_string(global,"AccessibleStudio","ShortcutPromptSuppressedBuild",ACCESSIBLE_OBS_BUILD_ID);
+        api.config_set_string(global,"AccessibleStudio","ShortcutConflictPolicy",choice.policy==ConflictPolicy::Replace?"replace":"keep");
+        ok=api.config_save_safe(global,"tmp",nullptr)==0;
+    }
+    if(!ok){
+        bool restored=true;
+        for(size_t index:touched)if(!Persist(originals[index],configurationChanged))restored=false;
+        if(!previousProfile.restore())restored=false;
+        if(policyTouched&&!previousPolicy.restore())restored=false;
+        QMessageBox::critical(obsMainWindow,QStringLiteral("Accessible Studio"),restored?CText(CanvasText::ConflictSaveFailed):LText(LocalText::SaveFailure));
+    }
+    if(api.frontend_save)api.frontend_save();
 }
 
 static bool profileReviewQueued{};

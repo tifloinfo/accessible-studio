@@ -1,5 +1,5 @@
-#define AppName "Accessible Studio"
-#define AppVersion "2.0.0"
+﻿#define AppName "Accessible Studio"
+#define AppVersion "2.0.1"
 #define Publisher "Tiflo.Info"
 #define Website "https://tiflo.info"
 #define ObsWebsite "https://obsproject.com/download"
@@ -21,7 +21,7 @@ DisableProgramGroupPage=yes
 DisableWelcomePage=no
 LicenseFile=..\LICENSE.txt
 OutputDir=..\..\outputs
-OutputBaseFilename=AccessibleStudio-2.0.0-Setup
+OutputBaseFilename=AccessibleStudio-2.0.1-Setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
@@ -34,7 +34,7 @@ SetupIconFile=
 CloseApplications=no
 RestartApplications=no
 UninstallDisplayName={#AppName} {#AppVersion}
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.0.1.0
 VersionInfoCompany={#Publisher}
 VersionInfoDescription={#AppName} installer
 VersionInfoCopyright=Copyright (C) 2026 {#Publisher}
@@ -232,7 +232,8 @@ Type: dirifempty; Name: "{app}\bin"
 
 [Files]
 Source: "..\package\accessible-studio.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\package\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\data\manifest.json"; DestDir: "{app}\data"; Flags: ignoreversion
+Source: "..\data\locale\*.ini"; DestDir: "{app}\data\locale"; Flags: ignoreversion
 Source: "..\PROJECT_README.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion
 Source: "..\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -613,7 +614,6 @@ begin
   ObsProcessCheckSucceeded := False;
   Snapshot := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if Snapshot = INVALID_HANDLE_VALUE then Exit;
-  ObsProcessCheckSucceeded := True;
   try
     Entry.dwSize := SizeOf(Entry);
     if Process32First(Snapshot, Entry) then
@@ -622,11 +622,13 @@ begin
         ProcessName := Lowercase(ProcessEntryName(Entry));
         if (ProcessName = 'obs64.exe') or (ProcessName = 'obs32.exe') then
         begin
+          ObsProcessCheckSucceeded := True;
           Result := True;
           Exit;
         end;
         Entry.dwSize := SizeOf(Entry);
       until not Process32Next(Snapshot, Entry);
+      ObsProcessCheckSucceeded := DLLGetLastError = 18; { ERROR_NO_MORE_FILES }
     end;
   finally
     CloseSnapshotHandle(Snapshot);
@@ -845,6 +847,17 @@ begin
         Exit;
       end;
       if ResultCode = 3010 then NeedsRestart := True;
+    end;
+    Running := ObsIsRunning;
+    if not ObsProcessCheckSucceeded then
+    begin
+      Result := CustomMessage('ObsProcessCheckError');
+      Exit;
+    end;
+    if Running then
+    begin
+      Result := CustomMessage('ObsStillRunningError');
+      Exit;
     end;
     if not RemoveLegacyInstallation then
     begin

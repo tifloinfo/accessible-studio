@@ -24,7 +24,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem><AdditionalLibraryDirectories>$(QtRoot)\lib;$(WebView2Root)\build\native\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>Qt6Widgets.lib;Qt6Gui.lib;Qt6Core.lib;WebView2LoaderStatic.lib;Comctl32.lib;User32.lib;Gdi32.lib;Advapi32.lib;Ole32.lib;Shlwapi.lib;Version.lib;Winhttp.lib;Winmm.lib;Shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Qt6Widgets.lib;Qt6Gui.lib;Qt6Core.lib;WebView2LoaderStatic.lib;Comctl32.lib;User32.lib;Gdi32.lib;Advapi32.lib;Ole32.lib;Shlwapi.lib;Version.lib;Winhttp.lib;Winmm.lib;Shell32.lib;Ws2_32.lib;Bcrypt.lib;Crypt32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateMapFile>true</GenerateMapFile><MapFileName>$(OutDir)reliability-tests.map</MapFileName>
     </Link>
   </ItemDefinitionGroup>

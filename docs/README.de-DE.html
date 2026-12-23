@@ -58,7 +58,7 @@
 <li><a href="#section-11">Probleme lösen</a></li>
 <li><a href="#section-12">Projekt und Lizenz</a></li></ul></nav>
 <h2 id="section-1">Installieren, aktualisieren und entfernen</h2>
-<p>Vorausgesetzt werden Windows 10 oder 11 und OBS Studio 33.x, jeweils in der 64-Bit-Version. Einen OpenAI-API-Schlüssel benötigt nur die Bildanalyse. Audiowerkzeuge und Tastaturfunktionen arbeiten ohne Schlüssel.</p>
+<p>Vorausgesetzt werden Windows 10 oder 11 und OBS Studio 33.x, jeweils in der 64-Bit-Version. Die Bildanalyse benötigt entweder einen über <strong>Mit ChatGPT fortfahren</strong> verbundenen berechtigten ChatGPT-Plus- oder Pro-Tarif oder einen OpenAI-API-Schlüssel. Audiowerkzeuge und Tastaturfunktionen benötigen beides nicht.</p>
 <ol>
 <li>Installieren Sie OBS von der <a href="https://obsproject.com/download">offiziellen Downloadseite</a>.</li>
 <li>Schließen Sie OBS und starten Sie das Installationsprogramm Ihrer Accessible-Studio-Version.</li>
@@ -68,9 +68,9 @@
 <p>Fehlt OBS, ist es beschädigt oder nicht Version 33.x, wird die Installation abgebrochen. Bei einer neueren OBS-Hauptversion verweist Setup auf die <a href="https://github.com/tifloinfo/accessible-studio/releases/latest">aktuelle Plugin-Version</a>. Setup fordert zum Schließen von OBS auf, beendet es aber nicht selbst.</p>
 <p>Das Plugin liegt unter <code>C:\ProgramData\obs-studio\plugins\accessible-studio</code>. OBS- und Qt-Dateien werden nicht ersetzt. Auf der letzten Installationsseite lässt sich das Handbuch öffnen.</p>
 <p><strong>Upgrade:</strong> Die Installation von Accessible Studio 2.0 über Accessible Studio 1.x behält Einstellungen, Tastenkombinationen und API-Schlüssel bei und verschiebt die Plugin-Datei in die OBS-33-Struktur. Beim Umstieg vom älteren Produkt Accessible OBS Studio 1.0 werden dessen Plugin-Einstellungen, Tastenkombinationen, Cache und API-Schlüssel entfernt. Andere OBS-Einstellungen und Inhalte bleiben erhalten.</p>
-<p>Zum Deinstallieren schließen Sie OBS und entfernen Accessible Studio über die installierten Apps von Windows. Einstellungen und API-Schlüssel bleiben dabei erhalten. Einen nicht mehr benötigten Schlüssel entfernen Sie vorher über die API-Schlüsselverwaltung.</p>
+<p>Zum Deinstallieren schließen Sie OBS und entfernen Accessible Studio über die installierten Apps von Windows. Einstellungen und OpenAI-Anmeldedaten bleiben dabei erhalten. Melden Sie sich vorher in den <strong>OpenAI-Einstellungen</strong> ab oder löschen Sie dort einen nicht mehr benötigten Schlüssel, wenn diese Daten nicht erhalten bleiben sollen.</p>
 <h2 id="section-2">Befehle und Hilfe finden</h2>
-<p>Unter <strong>Werkzeuge &gt; Accessible Studio</strong> finden Sie <strong>Audiowerkzeuge</strong> mit Lautstärkekonsole, Audible Meter, Sound Doctor und erweiterten Audioeinstellungen. <strong>Videowerkzeuge</strong> enthält Bildbeschreibungen, Text lesen, Personen und Hintergründe, die visuelle Prüfung und die API-Schlüsselverwaltung.</p>
+<p>Unter <strong>Werkzeuge &gt; Accessible Studio</strong> finden Sie <strong>Audiowerkzeuge</strong> mit Lautstärkekonsole, Audible Meter, Sound Doctor und erweiterten Audioeinstellungen. <strong>Videowerkzeuge</strong> enthält Bildbeschreibungen, Text lesen, Personen und Hintergründe, die visuelle Prüfung und die OpenAI-Einstellungen.</p>
 <p>Dort stehen außerdem der Tastenkombinations-Editor und <strong>Benutzerhandbuch öffnen</strong> bereit. Das Handbuch öffnet sich im Browser in der OBS-Sprache, sofern vorhanden, sonst auf Englisch.</p>
 <h2 id="section-3">Standard-Tastenkombinationen</h2>
 <p>Vorhandene Konflikte oder eigene Zuweisungen können diese Standards ändern.</p>
@@ -100,7 +100,7 @@
 </ul>
 <p>Abgeschlossene Statusänderungen sowie Verbindungsabbruch und Wiederverbindung des Streams werden angesagt.</p>
 <h3>Bildanalyse</h3>
-<p>Diese Befehle benötigen API-Schlüssel und Internetzugang. Die Vorschau muss nicht fokussiert sein.</p>
+<p>Diese Befehle benötigen Internetzugang und entweder einen verbundenen ChatGPT-Tarif oder einen API-Schlüssel. Die Vorschau muss nicht fokussiert sein.</p>
 <ul>
 <li>F3: Kurzbeschreibung mit höchstens 80 Zeichen.</li>
 <li>Umschalt+F3: ausführliche Beschreibung.</li>
@@ -166,14 +166,15 @@
 <h2 id="section-8">Medien durchsuchen</h2>
 <p>Strg+M fokussiert sichtbare Mediensteuerungen. Dort springen Links/Rechts um 5 Sekunden, Umschalt+Links/Rechts um 1 Minute und Bild auf/Bild ab um 5 Minuten zurück/vor. Außerhalb dieser Steuerung bleiben die Tasten unverändert.</p>
 <h2 id="section-9">Bilder beschreiben und prüfen</h2>
-<p>Speichern Sie einen API-Schlüssel über die Videowerkzeuge. Er wird geprüft und für Ihr Windows-Konto in der Windows-Anmeldeinformationsverwaltung gespeichert, aber nie angezeigt. Eine fehlgeschlagene Ersetzung bewahrt den bisherigen Schlüssel; Löschen erfordert Bestätigung.</p>
+<p>Öffnen Sie <strong>Videowerkzeuge &gt; OpenAI-Einstellungen</strong>. Mit <strong>Mit ChatGPT fortfahren</strong> autorisieren Sie im Browser einen berechtigten Plus- oder Pro-Tarif; alternativ können Sie weiterhin einen API-Schlüssel speichern. Beides kann parallel eingerichtet und für die Bildanalyse ausgewählt werden. ChatGPT-Token werden mit dem Windows-Datenschutz verschlüsselt; API-Schlüssel bleiben in der Windows-Anmeldeinformationsverwaltung. Die Einstellungen bieten außerdem Kontowahl, Modellauswahl, Abmeldung und einen Link zur ChatGPT-Nutzungsverwaltung.</p>
+<p>Wählen Sie im Fortschrittsdialog „Abbrechen“, um die Leinwandanalyse zu beenden. Ist das ausgewählte ChatGPT-Konto nicht verfügbar, endet die Anfrage. Wählen Sie für die API-Abrechnung den API-Schlüssel in den OpenAI-Einstellungen.</p>
 <p>Ein Bildbefehl erfasst das gerenderte OBS-Bild. Ein Klick bestätigt den Auftrag. Ergebnisse erscheinen in einem zugänglichen WebView2-Fenster; neue Antworten werden einmal angesagt. Beim Schließen wird der Fokus nach Möglichkeit zurückgegeben. <strong>Neuestes Ergebnis kopieren</strong> kopiert nur die letzte Antwort.</p>
 <p>Bildbezogene Rückfragen und angebotene Beschreibungen verwenden dieselbe Bildunterhaltung. Schließen oder eine neue direkte Aufnahme beendet sie. <strong>Erneut prüfen</strong> sendet ein neues Bild zum Vergleich.</p>
 <p>Die visuelle Prüfung bewertet Sichtbarkeit, Licht, Ausschnitt, Skalierung, Unschärfe, Störungen und störende Hintergründe. Sie bewertet keine Aussagen, Rechtschreibung oder Meinungen. Text zählt nur als sichtbares Gestaltungselement. Gewöhnliche Zoom-Bedienelemente oder Ränder allein beweisen keinen Fenstermodus.</p>
 <p>Vorgeschlagene automatische Korrekturen bieten eine Videoquelle und anschließend passende Transformationen mit Risiken an. Bei nur einer Quelle entfällt die Auswahl. Sie bestätigen jeweils eine Änderung. Strecken auf Bildschirmgröße wird nie angeboten; Audio, Ausgaben, Zugangsdaten und Szenenlöschung sind ausgeschlossen.</p>
 <p>Nach dem Einpassen kann eine weitere Bildanalyse die Qualität prüfen. Bei schlechter oder unklarer Qualität stellt die Wiederherstellung die erfassten Transformationen nur dann wieder her und zentriert, wenn Szene und Zustand noch passen. Zwischenzeitliche Änderungen werden nicht durch einen allgemeinen Rückgängig-Befehl überschrieben. Im Studiomodus entfällt diese Onlineprüfung, weil Vorschau und Programm abweichen können.</p>
 <h2 id="section-10">Datenschutz und Kompatibilität</h2>
-<p>Die Bildanalyse sendet Bild, OBS-Sprache, Anweisungen und Rückfragen an OpenAI. Der Schlüssel dient der Anmeldung, nicht als Analyseinhalt. API-Kosten trägt der Schlüsselinhaber.</p>
+<p>Die Bildanalyse sendet Bild, OBS-Sprache, Anweisungen und Rückfragen an OpenAI. Anmeldedaten sind kein Analyseinhalt. Bei ChatGPT-Anmeldung werden berechtigte Anfragen über das Kontingent oder verfügbare Guthaben des gewählten Tarifs abgerechnet; bei einem API-Schlüssel trägt dessen Inhaber die API-Kosten. Accessible Studio erhält keinen Zugriff auf ChatGPT-Unterhaltungen.</p>
 <p>Accessible Studio 2.0 wird nur mit OBS Studio 33.x geladen. Die Kompatibilitätsanalyse für andere OBS-Hauptversionen ist in dieser Version deaktiviert.</p>
 <p>Audiowerkzeuge arbeiten lokal ohne Tonaufnahmen, Audioübertragung oder Messverlauf. Einstellungen und Eingangsausnahmen bleiben gespeichert. Es gibt keine Werbung oder Telemetrie.</p>
 <h2 id="section-11">Probleme lösen</h2>

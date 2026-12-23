@@ -6,7 +6,7 @@ For audio measurements, tones, and filter recommendations, see the [Sound Featur
 
 ## Install, update, or remove
 
-You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 33.x. An OpenAI API key is needed only for canvas analysis. Audio tools and keyboard features work without one.
+You need 64-bit Windows 10 or 11 and 64-bit OBS Studio 33.x. Canvas analysis needs either an eligible ChatGPT Plus or Pro plan connected through **Continue with ChatGPT**, or an OpenAI API key. Audio tools and keyboard features need neither.
 
 1. Install OBS from the [official download page](https://obsproject.com/download).
 2. Close OBS and run the installer supplied with your Accessible Studio release or test build.
@@ -19,11 +19,11 @@ Files go in `C:\ProgramData\obs-studio\plugins\accessible-studio`. OBS and Qt fi
 
 **Upgrading:** Installing Accessible Studio 2.0 over Accessible Studio 1.x preserves settings, shortcuts, and the stored API key while moving the plugin binary into the OBS 33 plugin layout. When upgrading from the older product named Accessible OBS Studio 1.0, Setup removes that old plugin and its plugin-specific settings, shortcuts, cache, and stored API key. Other OBS settings and content remain intact.
 
-To uninstall, close OBS and remove Accessible Studio through Windows Installed Apps. Uninstalling preserves settings and the stored API key. To delete the key, use **Manage OpenAI API Keys** before uninstalling.
+To uninstall, close OBS and remove Accessible Studio through Windows Installed Apps. Uninstalling preserves settings and OpenAI credentials. Use **OpenAI Settings** to sign out or delete a stored key before uninstalling if you do not want them retained.
 
 ## Find commands and help
 
-Open **Tools > Accessible Studio**. **Audio Tools** contains Accessible Volume Console, Audible Meter, Sound Doctor, and Advanced Sound Settings. **Video Tools** contains the canvas descriptions, Read Text, People and Backgrounds, Visual Checker, and Manage OpenAI API Keys.
+Open **Tools > Accessible Studio**. **Audio Tools** contains Accessible Volume Console, Audible Meter, Sound Doctor, and Advanced Sound Settings. **Video Tools** contains the canvas descriptions, Read Text, People and Backgrounds, Visual Checker, and OpenAI Settings.
 
 The main menu also has **Keyboard Shortcut Editor** and **Open User Manual**. The manual opens in your browser, in the OBS interface language when available and English otherwise.
 
@@ -60,7 +60,7 @@ Completed output changes are announced, as are stream disconnection and recovery
 
 ### Inspect the picture
 
-These commands need an API key and Internet access. Preview does not need focus.
+These commands need Internet access and either a connected ChatGPT plan or an API key. Preview does not need focus.
 
 - F3: short description, up to 80 characters.
 - Shift+F3: detailed description.
@@ -173,7 +173,9 @@ Other controls keep their normal key behavior.
 
 ## Describe and check the picture
 
-Save a key through **Video Tools > Manage OpenAI API Keys**. After validation, Windows Credential Manager stores it for your Windows account. A stored key is never displayed. Failed replacement leaves the existing key intact; removal requires confirmation.
+Open **Video Tools > OpenAI Settings**. Choose **Continue with ChatGPT** to authorize an eligible Plus or Pro plan in your browser, or save an API key as before. You can keep both and select which one canvas analysis uses. ChatGPT tokens are encrypted for your Windows account with Windows Data Protection; API keys remain in Windows Credential Manager. The settings also support multiple ChatGPT accounts, model selection, sign-out, and a link to ChatGPT usage controls.
+
+Choose Cancel in the progress dialog to stop canvas analysis. If the selected ChatGPT account is unavailable, the request stops. To use API billing, select the API key in OpenAI Settings.
 
 A canvas shortcut captures the rendered OBS image. A click confirms the request. Results open in an accessible WebView2 window; closing it restores focus when appropriate. New answers are announced once. **Copy Latest Result** copies only the latest answer.
 
@@ -193,7 +195,7 @@ After Fit to Canvas, a further image check can assess enlargement quality. If qu
 
 Accessible Studio 2.0 loads only in OBS Studio 33.x. Compatibility analysis for other OBS major versions is disabled in this release.
 
-Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. The key authenticates requests; it is not analysis content. API charges are the key owner's responsibility.
+Canvas analysis sends the captured image, OBS language, instructions, and follow-up questions to OpenAI. Check Again sends a new image. Authentication data is not analysis content. With **Continue with ChatGPT**, eligible requests use the selected account's ChatGPT plan allowance or available credits; with an API key, API charges remain the key owner's responsibility. Neither method gives Accessible Studio access to ChatGPT conversations.
 
 Audio tools work locally with fixed-size level statistics in memory. They do not record or transmit audio or save measurement histories. Preferences and input-warning opt-outs are retained. The plugin includes no advertising or telemetry.
 
@@ -201,7 +203,7 @@ Audio tools work locally with fixed-size level statistics in memory. They do not
 
 - **Plugin missing:** check OBS is 64-bit and was closed during installation.
 - **Shortcut unavailable:** check the shortcut editor, OBS Hotkeys, conflicts, and Hotkey Focus Behavior.
-- **No API key:** open Manage OpenAI API Keys; other features remain available.
+- **No OpenAI authentication:** open OpenAI Settings and connect ChatGPT or save an API key; other features remain available.
 - **No Media Controls:** select a playable source and make its controls visible.
 - **Results window unavailable:** repair WebView2 or rerun Setup with Internet access.
 - **Two volume numbers in JAWS:** use the value followed by “dB”; see Adjust source volume.

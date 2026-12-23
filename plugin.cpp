@@ -1,7 +1,11 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+﻿// SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Tiflo.Info
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#include <bcrypt.h>
+#include <wincrypt.h>
 #include <tlhelp32.h>
 #include <wincred.h>
 #include <winhttp.h>
@@ -53,6 +57,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QProgressDialog>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
@@ -77,6 +82,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRandomGenerator>
 #include <QPainter>
 #include <QPalette>
 #include <QResizeEvent>
@@ -94,6 +100,8 @@
 #include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
+#include <QUrlQuery>
+#include <QUuid>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -223,6 +231,7 @@ struct Api {
     void (*config_set_double)(config*,const char*,const char*,double){};
     const char *(*config_get_string)(config*,const char*,const char*){};
     double (*config_get_double)(config*,const char*,const char*){};
+    bool (*config_remove_value)(config*,const char*,const char*){};
     bool (*config_has_user_value)(config*,const char*,const char*){};
     int (*config_save_safe)(config*,const char*,const char*){};
     uint64_t (*config_get_uint)(config*,const char*,const char*){};
@@ -285,9 +294,34 @@ static void CancelNetworkRequests(){
     std::vector<HINTERNET> requests;{std::lock_guard<std::mutex> lock(networkRequestMutex);requests.swap(activeNetworkRequests);}
     for(HINTERNET request:requests)WinHttpCloseHandle(request);
 }
+// A request may be cancelled before the worker has created its HTTP handle.
+class RequestControl {
+    std::mutex mutex;
+    HINTERNET current{};
+    bool cancelled{};
+public:
+    void reset(){std::lock_guard<std::mutex> lock(mutex);cancelled=false;}
+    bool stopped(){std::lock_guard<std::mutex> lock(mutex);return cancelled;}
+    bool attach(HINTERNET handle){
+        std::lock_guard<std::mutex> lock(mutex);
+        if(cancelled||shuttingDown){if(handle)WinHttpCloseHandle(handle);return false;}
+        current=handle;TrackNetworkRequest(handle);return handle!=nullptr;
+    }
+    void close(){
+        std::lock_guard<std::mutex> lock(mutex);
+        CloseTrackedNetworkRequest(current);current=nullptr;
+    }
+    void cancel(){
+        std::lock_guard<std::mutex> lock(mutex);
+        cancelled=true;CloseTrackedNetworkRequest(current);current=nullptr;
+    }
+};
+static RequestControl canvasControl,keyValidationControl;
 static Microsoft::WRL::ComPtr<ICoreWebView2Controller> descriptionController;
 static Microsoft::WRL::ComPtr<ICoreWebView2> descriptionWebView;
 static std::atomic_int pendingDescriptionWebViewInitializations{};
+static QJsonArray chatGPTConversationInput;
+static QString conversationAccount;
 static std::vector<CanvasTurn> descriptionTurns;
 static std::vector<CanvasWebAction> canvasWebActions;
 static CanvasMode activeCanvasMode{CanvasMode::Basic};
@@ -453,7 +487,7 @@ static bool ValidApiKeyFormat(const std::string &key){
 enum class ApiKeyValidation{Valid,Invalid,ConnectionFailed};
 static ApiKeyValidation ValidateApiKeyOnline(const std::string &key){
     HINTERNET session=WinHttpOpen(L"Accessible Studio/1.1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);if(!session)return ApiKeyValidation::ConnectionFailed;WinHttpSetTimeouts(session,10000,10000,10000,15000);
-    HINTERNET connection=WinHttpConnect(session,L"api.openai.com",INTERNET_DEFAULT_HTTPS_PORT,0);HINTERNET request=connection?WinHttpOpenRequest(connection,L"GET",L"/v1/models",nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE):nullptr;DisableRequestRedirects(request);TrackNetworkRequest(request);SecureWideText authorization=AuthorizationHeader(key,false);BOOL sent=request?WinHttpSendRequest(request,authorization.value.c_str(),static_cast<DWORD>(authorization.value.size()),WINHTTP_NO_REQUEST_DATA,0,0,0):FALSE;if(!authorization.value.empty())SecureZeroMemory(authorization.value.data(),authorization.value.size()*sizeof(wchar_t));BOOL received=sent?WinHttpReceiveResponse(request,nullptr):FALSE;DWORD status=0,size=sizeof(status);if(received)WinHttpQueryHeaders(request,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,WINHTTP_HEADER_NAME_BY_INDEX,&status,&size,WINHTTP_NO_HEADER_INDEX);CloseTrackedNetworkRequest(request);if(connection)WinHttpCloseHandle(connection);WinHttpCloseHandle(session);if(!received)return ApiKeyValidation::ConnectionFailed;if((status>=200&&status<300)||status==403||status==429)return ApiKeyValidation::Valid;if(status==401)return ApiKeyValidation::Invalid;return ApiKeyValidation::ConnectionFailed;
+    HINTERNET connection=WinHttpConnect(session,L"api.openai.com",INTERNET_DEFAULT_HTTPS_PORT,0);HINTERNET request=connection?WinHttpOpenRequest(connection,L"GET",L"/v1/models",nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE):nullptr;DisableRequestRedirects(request);if(!keyValidationControl.attach(request))request=nullptr;SecureWideText authorization=AuthorizationHeader(key,false);BOOL sent=request?WinHttpSendRequest(request,authorization.value.c_str(),static_cast<DWORD>(authorization.value.size()),WINHTTP_NO_REQUEST_DATA,0,0,0):FALSE;if(!authorization.value.empty())SecureZeroMemory(authorization.value.data(),authorization.value.size()*sizeof(wchar_t));BOOL received=sent?WinHttpReceiveResponse(request,nullptr):FALSE;DWORD status=0,size=sizeof(status);if(received)WinHttpQueryHeaders(request,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,WINHTTP_HEADER_NAME_BY_INDEX,&status,&size,WINHTTP_NO_HEADER_INDEX);keyValidationControl.close();if(connection)WinHttpCloseHandle(connection);WinHttpCloseHandle(session);if(!received)return ApiKeyValidation::ConnectionFailed;if((status>=200&&status<300)||status==403||status==429)return ApiKeyValidation::Valid;if(status==401)return ApiKeyValidation::Invalid;return ApiKeyValidation::ConnectionFailed;
 }
 
 static void SetWindowTextIfChanged(HWND control,const wchar_t *text){if(!control)return;int length=GetWindowTextLengthW(control);std::wstring current(static_cast<size_t>(length)+1,L'\0');GetWindowTextW(control,current.data(),length+1);current.resize(static_cast<size_t>(length));if(current!=text)SetWindowTextW(control,text);}
@@ -462,6 +496,9 @@ static void UpdateSettingsStatus(){bool stored=StoredApiKeyExists();SetWindowTex
 static ApiKeyValidation ValidateApiKeyWithProgress(HWND window,const std::string &key){
     settingsValidationRunning=true;SetWindowText(settingsStatus,Tr(UiText::ValidatingApiKey));for(int id:{ID_API_KEY,ID_SAVE_KEY,ID_REMOVE_KEY,ID_NO_API_KEY,ID_SETTINGS_CLOSE})EnableWindow(GetDlgItem(window,id),FALSE);SetCursor(LoadCursor(nullptr,IDC_WAIT));HANDLE completed=CreateEvent(nullptr,TRUE,FALSE,nullptr);ApiKeyValidation result=ApiKeyValidation::ConnectionFailed;std::thread worker([&]{result=ValidateApiKeyOnline(key);SetEvent(completed);});for(;;){DWORD wait=MsgWaitForMultipleObjects(1,&completed,FALSE,250,QS_ALLINPUT);if(wait==WAIT_OBJECT_0)break;MSG message{};while(PeekMessage(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessage(&message);}}worker.join();CloseHandle(completed);SetCursor(LoadCursor(nullptr,IDC_ARROW));for(int id:{ID_API_KEY,ID_SAVE_KEY,ID_REMOVE_KEY,ID_NO_API_KEY,ID_SETTINGS_CLOSE})EnableWindow(GetDlgItem(window,id),TRUE);settingsValidationRunning=false;UpdateSettingsStatus();return result;
 }
+
+static void ShowSettings(const wchar_t *initialStatus=nullptr);
+#include "src/chatgpt_auth.cpp"
 
 static LRESULT CALLBACK SettingsProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_CREATE){HFONT font=(HFONT)GetStockObject(DEFAULT_GUI_FONT);auto add=[&](HWND c){SendMessage(c,WM_SETFONT,(WPARAM)font,TRUE);if(GetWindowLongPtr(c,GWL_STYLE)&WS_TABSTOP)SetWindowSubclass(c,ControlProc,2,0);};
@@ -489,17 +526,31 @@ public:
     using QDialog::QDialog;
 };
 
-static void ShowSettings(const wchar_t *initialStatus=nullptr){
+static void ShowSettings(const wchar_t *initialStatus){
     if(!QApplication::instance()||!obsMainWindow){ShowClassicSettings(initialStatus);return;}
     QWidget *parent=QApplication::activeWindow();if(!parent)parent=obsMainWindow;
     ApiSettingsDialog dialog(parent);dialog.setWindowTitle(QStringLiteral("Accessible Studio - ")+QString::fromWCharArray(Tr(UiText::SettingsTitle)));dialog.setWindowModality(Qt::WindowModal);settingsValidationRunning=false;
-    auto *layout=new QVBoxLayout(&dialog);auto *form=new QFormLayout;auto *keyEdit=new QLineEdit(&dialog);keyEdit->setEchoMode(QLineEdit::Password);keyEdit->setMaxLength(511);keyEdit->setAccessibleName(QString::fromWCharArray(Tr(UiText::ApiKeyLabel)).remove(u'&'));
-    auto *keyLabel=new QLabel(QString::fromWCharArray(Tr(UiText::ApiKeyLabel)),&dialog);keyLabel->setBuddy(keyEdit);form->addRow(keyLabel,keyEdit);layout->addLayout(form);
-    auto *statusLabel=new QLabel(&dialog);statusLabel->setWordWrap(true);statusLabel->setAccessibleName(LText(LocalText::ApiKeyStatus));layout->addWidget(statusLabel);auto *progress=new QProgressBar(&dialog);progress->setRange(0,0);progress->setAccessibleName(QString::fromWCharArray(Tr(UiText::ValidatingApiKey)));progress->hide();layout->addWidget(progress);
-    auto *buttons=new QDialogButtonBox(&dialog);auto *save=buttons->addButton(QString::fromWCharArray(Tr(UiText::SaveKey)),QDialogButtonBox::AcceptRole);auto *remove=buttons->addButton(QString::fromWCharArray(Tr(UiText::RemoveKey)),QDialogButtonBox::DestructiveRole);auto *noKey=buttons->addButton(LText(LocalText::NoKeyYet),QDialogButtonBox::ActionRole);auto *close=buttons->addButton(QString::fromWCharArray(Tr(UiText::Close)),QDialogButtonBox::RejectRole);layout->addWidget(buttons);QWidget::setTabOrder(keyEdit,save);QWidget::setTabOrder(save,remove);QWidget::setTabOrder(remove,noKey);QWidget::setTabOrder(noKey,close);
-    auto updateState=[&](const wchar_t *status=nullptr){bool stored=StoredApiKeyExists(),idle=!settingsValidationRunning;QString statusText=QString::fromWCharArray(status?status:Tr(stored?UiText::KeyStored:UiText::NoKeyStored));if(statusLabel->text()!=statusText)statusLabel->setText(statusText);remove->setVisible(stored);noKey->setVisible(!stored);keyEdit->setEnabled(idle);save->setEnabled(idle&&!keyEdit->text().trimmed().isEmpty());remove->setEnabled(idle&&stored);noKey->setEnabled(idle&&!stored);close->setEnabled(idle);QString description=LText(stored?LocalText::StoredKeyDescription:LocalText::EmptyKeyDescription);if(keyEdit->accessibleDescription()!=description)keyEdit->setAccessibleDescription(description);return stored;};updateState(initialStatus);
+    auto *layout=new QVBoxLayout(&dialog);
+    auto *chatGroup=new QGroupBox(AuthText("ChatGPT plan"),&dialog);auto *chatLayout=new QVBoxLayout(chatGroup);auto *chatStatus=new QLabel(chatGroup);chatStatus->setWordWrap(true);chatStatus->setAccessibleName(AuthText("ChatGPT connection status"));chatLayout->addWidget(chatStatus);auto *profileLabel=new QLabel(AuthText("ChatGPT account:"),chatGroup);auto *profileCombo=new QComboBox(chatGroup);profileLabel->setBuddy(profileCombo);chatLayout->addWidget(profileLabel);chatLayout->addWidget(profileCombo);auto *modelLabel=new QLabel(AuthText("Model:"),chatGroup);auto *modelCombo=new QComboBox(chatGroup);modelLabel->setBuddy(modelCombo);chatLayout->addWidget(modelLabel);chatLayout->addWidget(modelCombo);auto *chatButtons=new QDialogButtonBox(chatGroup);auto *connectChat=chatButtons->addButton(AuthText("Continue with ChatGPT"),QDialogButtonBox::ActionRole);auto *addChat=chatButtons->addButton(AuthText("Add account"),QDialogButtonBox::ActionRole);auto *signOutChat=chatButtons->addButton(AuthText("Sign out"),QDialogButtonBox::DestructiveRole);auto *manageUsage=chatButtons->addButton(AuthText("Manage usage"),QDialogButtonBox::ActionRole);chatLayout->addWidget(chatButtons);auto *usePlan=new QRadioButton(AuthText("Use ChatGPT plan for canvas analysis"),chatGroup);chatLayout->addWidget(usePlan);layout->addWidget(chatGroup);
+    auto *keyGroup=new QGroupBox(AuthText("OpenAI API key"),&dialog);auto *keyLayout=new QVBoxLayout(keyGroup);auto *form=new QFormLayout;auto *keyEdit=new QLineEdit(&dialog);keyEdit->setEchoMode(QLineEdit::Password);keyEdit->setMaxLength(511);keyEdit->setAccessibleName(QString::fromWCharArray(Tr(UiText::ApiKeyLabel)).remove(u'&'));
+    auto *keyLabel=new QLabel(QString::fromWCharArray(Tr(UiText::ApiKeyLabel)),&dialog);keyLabel->setBuddy(keyEdit);form->addRow(keyLabel,keyEdit);keyLayout->addLayout(form);
+    auto *statusLabel=new QLabel(&dialog);statusLabel->setWordWrap(true);statusLabel->setAccessibleName(LText(LocalText::ApiKeyStatus));keyLayout->addWidget(statusLabel);auto *progress=new QProgressBar(&dialog);progress->setRange(0,0);progress->setAccessibleName(QString::fromWCharArray(Tr(UiText::ValidatingApiKey)));progress->hide();keyLayout->addWidget(progress);
+    auto *buttons=new QDialogButtonBox(&dialog);auto *save=buttons->addButton(QString::fromWCharArray(Tr(UiText::SaveKey)),QDialogButtonBox::AcceptRole);auto *remove=buttons->addButton(QString::fromWCharArray(Tr(UiText::RemoveKey)),QDialogButtonBox::DestructiveRole);auto *noKey=buttons->addButton(LText(LocalText::NoKeyYet),QDialogButtonBox::ActionRole);keyLayout->addWidget(buttons);auto *useKey=new QRadioButton(AuthText("Use API key for canvas analysis"),keyGroup);keyLayout->addWidget(useKey);layout->addWidget(keyGroup);auto *close=new QPushButton(QString::fromWCharArray(Tr(UiText::Close)),&dialog);layout->addWidget(close);QWidget::setTabOrder(profileCombo,modelCombo);QWidget::setTabOrder(modelCombo,connectChat);QWidget::setTabOrder(connectChat,addChat);QWidget::setTabOrder(addChat,signOutChat);QWidget::setTabOrder(signOutChat,manageUsage);QWidget::setTabOrder(manageUsage,usePlan);QWidget::setTabOrder(usePlan,keyEdit);QWidget::setTabOrder(keyEdit,save);QWidget::setTabOrder(save,remove);QWidget::setTabOrder(remove,noKey);QWidget::setTabOrder(noKey,useKey);QWidget::setTabOrder(useKey,close);
+    auto updateState=[&](const wchar_t *status=nullptr){bool stored=StoredApiKeyExists(),idle=!settingsValidationRunning;ChatGPTStore auth;{std::lock_guard<std::mutex> lock(chatGPTAuthMutex);auth=LoadChatGPTStore();}bool connected=auth.active>=0&&auth.active<static_cast<int>(auth.profiles.size())&&auth.profiles[static_cast<size_t>(auth.active)].connected();QString statusText=QString::fromWCharArray(status?status:Tr(stored?UiText::KeyStored:UiText::NoKeyStored));if(statusLabel->text()!=statusText)statusLabel->setText(statusText);remove->setVisible(stored);noKey->setVisible(!stored&&!connected);keyEdit->setEnabled(idle);save->setEnabled(idle&&!keyEdit->text().trimmed().isEmpty());remove->setEnabled(idle&&stored);noKey->setEnabled(idle&&!stored&&!connected);close->setEnabled(idle);QString description=LText(stored?LocalText::StoredKeyDescription:LocalText::EmptyKeyDescription);if(keyEdit->accessibleDescription()!=description)keyEdit->setAccessibleDescription(description);{QSignalBlocker blocker(profileCombo);profileCombo->clear();for(const auto &profile:auth.profiles)profileCombo->addItem(ChatGPTProfileLabel(profile));profileCombo->setCurrentIndex(auth.active);}profileLabel->setVisible(!auth.profiles.empty());profileCombo->setVisible(!auth.profiles.empty());{QSignalBlocker blocker(modelCombo);modelCombo->clear();if(auth.active>=0&&auth.active<static_cast<int>(auth.profiles.size())){const auto &profile=auth.profiles[static_cast<size_t>(auth.active)];for(const auto &model:profile.models)modelCombo->addItem(model.displayName,model.slug);int modelIndex=modelCombo->findData(profile.selectedModel);if(modelIndex>=0)modelCombo->setCurrentIndex(modelIndex);}}modelCombo->setEnabled(idle);profileCombo->setEnabled(idle);modelLabel->setVisible(connected&&modelCombo->count()>0);modelCombo->setVisible(connected&&modelCombo->count()>0);connectChat->setText(connected?AuthText("Reconnect with ChatGPT"):AuthText("Continue with ChatGPT"));connectChat->setEnabled(idle);addChat->setEnabled(idle);signOutChat->setVisible(connected);signOutChat->setEnabled(idle&&connected);manageUsage->setVisible(connected);manageUsage->setEnabled(idle&&connected);usePlan->setEnabled(idle&&connected);usePlan->setChecked(connected&&auth.preferPlan);useKey->setEnabled(idle&&stored);useKey->setChecked(stored&&!auth.preferPlan);chatStatus->setText(connected?(auth.preferPlan?AuthText("Connected as %1. ChatGPT plan usage is enabled."):AuthText("Connected as %1. API key selected.")).arg(ChatGPTProfileLabel(auth.profiles[static_cast<size_t>(auth.active)])):AuthText("Not connected. Eligible ChatGPT Plus and Pro accounts can authorize plan usage."));return stored;};updateState(initialStatus);
     QObject::connect(keyEdit,&QLineEdit::textChanged,[&]{save->setEnabled(!settingsValidationRunning&&!keyEdit->text().trimmed().isEmpty());});
     QObject::connect(close,&QPushButton::clicked,&dialog,&QDialog::reject);
+    QObject::connect(connectChat,&QPushButton::clicked,[&]{settingsValidationRunning=true;progress->setAccessibleName(AuthText("Waiting for ChatGPT sign-in"));progress->show();updateState();QString error;bool ok=RunAuthOperation([&]{return SignInWithChatGPT(false,error);});settingsValidationRunning=false;progress->hide();updateState();if(ok)QMessageBox::information(&dialog,QStringLiteral("Accessible Studio"),AuthText("ChatGPT is connected and plan usage is enabled."));else QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),error);});
+    QObject::connect(addChat,&QPushButton::clicked,[&]{settingsValidationRunning=true;progress->setAccessibleName(AuthText("Waiting for ChatGPT sign-in"));progress->show();updateState();QString error;bool ok=RunAuthOperation([&]{return SignInWithChatGPT(true,error);});settingsValidationRunning=false;progress->hide();updateState();if(ok)QMessageBox::information(&dialog,QStringLiteral("Accessible Studio"),AuthText("The ChatGPT account was added and selected."));else QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),error);});
+    QObject::connect(signOutChat,&QPushButton::clicked,[&]{if(QMessageBox::question(&dialog,QStringLiteral("Accessible Studio"),AuthText("Sign out of the selected ChatGPT connection?"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;QString warning;if(!RunAuthOperation([&]{return RevokeChatGPTProfile(warning);}))QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),AuthText("Windows could not clear the ChatGPT connection."));else if(!warning.isEmpty())QMessageBox::warning(&dialog,QStringLiteral("Accessible Studio"),warning);updateState();});
+    QObject::connect(manageUsage,&QPushButton::clicked,[]{QDesktopServices::openUrl(QUrl(QStringLiteral("https://chatgpt.com/#settings/Usage")));});
+    auto selectionSaved=[&](bool saved){
+        updateState();
+        if(!saved)QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),AuthText("Windows could not save the ChatGPT connection."));
+    };
+    QObject::connect(profileCombo,qOverload<int>(&QComboBox::currentIndexChanged),[&](int index){if(index>=0)selectionSaved(SelectChatGPTProfile(index));});
+    QObject::connect(modelCombo,qOverload<int>(&QComboBox::currentIndexChanged),[&](int index){if(index>=0)selectionSaved(SelectChatGPTModel(modelCombo->itemData(index).toString()));});
+    QObject::connect(usePlan,&QRadioButton::clicked,[&]{selectionSaved(SetPreferChatGPTPlan(true));});
+    QObject::connect(useKey,&QRadioButton::clicked,[&]{selectionSaved(SetPreferChatGPTPlan(false));});
     QObject::connect(remove,&QPushButton::clicked,[&]{if(QMessageBox::question(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::ConfirmRemoveKey)),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;BOOL removed=CredDeleteW(CREDENTIAL_NAME,CRED_TYPE_GENERIC,0);DWORD error=removed?ERROR_SUCCESS:GetLastError();if(removed||error==ERROR_NOT_FOUND){apiKeyPromptDeclined=false;keyEdit->clear();QMessageBox::information(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::KeyRemoved)));updateState();keyEdit->setFocus(Qt::OtherFocusReason);}else{QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::KeyRemoveFailed)));updateState();remove->setFocus(Qt::OtherFocusReason);}});
     QObject::connect(noKey,&QPushButton::clicked,[&]{apiKeyPromptDeclined=true;dialog.accept();QMessageBox::information(parent,QStringLiteral("Accessible Studio"),LText(LocalText::NoKeyInformation));});
     QObject::connect(save,&QPushButton::clicked,[&]{
@@ -508,12 +559,28 @@ static void ShowSettings(const wchar_t *initialStatus=nullptr){
         if(key.empty()){clearSecrets();QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::EnterApiKey)));keyEdit->setFocus(Qt::OtherFocusReason);return;}
         if(!ValidApiKeyFormat(key)){clearSecrets();QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::InvalidApiKeyFormat)));keyEdit->setFocus(Qt::OtherFocusReason);keyEdit->selectAll();return;}
         settingsValidationRunning=true;progress->show();updateState(Tr(UiText::ValidatingApiKey));QApplication::setOverrideCursor(Qt::WaitCursor);
-        std::atomic_bool completed{false};ApiKeyValidation validation=ApiKeyValidation::ConnectionFailed;std::thread worker([&]{validation=ValidateApiKeyOnline(key);completed.store(true,std::memory_order_release);});QEventLoop waitLoop;QTimer poll;QObject::connect(&poll,&QTimer::timeout,[&]{if(completed.load(std::memory_order_acquire))waitLoop.quit();});poll.start(50);waitLoop.exec();worker.join();poll.stop();QApplication::restoreOverrideCursor();progress->hide();settingsValidationRunning=false;updateState();
+        keyValidationControl.reset();
+        QProgressDialog validationProgress(QString::fromWCharArray(Tr(UiText::ValidatingApiKey)),LText(LocalText::Cancel),0,0,&dialog);
+        validationProgress.setWindowModality(Qt::WindowModal);
+        validationProgress.show();
+        std::atomic_bool completed{false};
+        ApiKeyValidation validation=ApiKeyValidation::ConnectionFailed;
+        std::thread worker([&]{validation=ValidateApiKeyOnline(key);completed=true;});
+        QEventLoop waitLoop;
+        QTimer poll;
+        const auto deadline=GetTickCount64()+60000;
+        QObject::connect(&poll,&QTimer::timeout,[&]{
+            if(validationProgress.wasCanceled()||GetTickCount64()>=deadline||shuttingDown)keyValidationControl.cancel();
+            if(completed)waitLoop.quit();
+        });
+        poll.start(50);waitLoop.exec();worker.join();poll.stop();validationProgress.hide();
+        QApplication::restoreOverrideCursor();progress->hide();settingsValidationRunning=false;updateState();
+        if(keyValidationControl.stopped()){clearSecrets();return;}
         if(validation!=ApiKeyValidation::Valid){clearSecrets();QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(validation==ApiKeyValidation::Invalid?UiText::InvalidApiKey:UiText::ApiKeyValidationFailed)));keyEdit->setFocus(Qt::OtherFocusReason);keyEdit->selectAll();return;}
         bool ok=SaveApiKey(key);if(ok)apiKeyPromptDeclined=false;clearSecrets();if(ok)keyEdit->clear();updateState();if(ok)QMessageBox::information(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::KeySaved)));else{QMessageBox::critical(&dialog,QStringLiteral("Accessible Studio"),QString::fromWCharArray(Tr(UiText::KeySaveFailed)));keyEdit->setFocus(Qt::OtherFocusReason);keyEdit->selectAll();}
     });
     QObject::connect(&dialog,&QDialog::finished,[keyEdit]{QString overwrite(keyEdit->text().size(),QChar(u'X'));keyEdit->setText(overwrite);overwrite.fill(u'\0');keyEdit->clear();});
-    dialog.resize(660,230);keyEdit->setFocus(Qt::OtherFocusReason);dialog.exec();
+    dialog.resize(700,620);if(connectChat->isEnabled()&&!usePlan->isChecked()&&!useKey->isChecked())connectChat->setFocus(Qt::OtherFocusReason);else keyEdit->setFocus(Qt::OtherFocusReason);dialog.exec();
 }
 
 static bool RequireApiKey(std::string &key){
@@ -648,7 +715,7 @@ static void DrainDescriptionWebViewInitialization(){
 static LRESULT CALLBACK DescriptionProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
     if(m==WM_CREATE){InitializeDescriptionWebView(w);return 0;}if(m==WM_ERASEBKGND){QColor background=DescriptionPaletteColor(QPalette::Window);HBRUSH brush=CreateSolidBrush(RGB(background.red(),background.green(),background.blue()));if(brush){RECT bounds{};GetClientRect(w,&bounds);FillRect(reinterpret_cast<HDC>(wp),&bounds,brush);DeleteObject(brush);return TRUE;}}if(m==WM_SIZE){ResizeDescriptionWebView();return 0;}if(m==WM_KEYDOWN&&wp==VK_ESCAPE){PostMessage(w,WM_CLOSE,0,0);return 0;}
     if(m==WM_DESCRIPTION_WEBVIEW_FAILED){if(IsWindowVisible(w)){std::wstring message=LWide(LocalText::WebViewFailure);MessageBox(w,message.c_str(),L"Accessible Studio",MB_OK|MB_ICONERROR);}DestroyWindow(w);return 0;}
-    if(m==WM_CLOSE){HWND foreground=GetForegroundWindow(),owner=api.main_hwnd?api.main_hwnd():nullptr;bool restore=foreground&&(GetAncestor(foreground,GA_ROOT)==w);if(compatibilityReportMode&&owner)EnableWindow(owner,TRUE);if(!compatibilityReportMode){descriptionUserClosed=true;++canvasConversationGeneration;}ShowWindow(w,SW_HIDE);currentResponseId.clear();descriptionTurns.clear();canvasWebActions.clear();pendingCanvasActionId.clear();pendingDescriptionActivate=pendingDescriptionAnnouncement=false;activateDescriptionAfterNavigation=false;if(restore&&obsMainWindow&&!compatibilityReportMode){if(ActivateKeyboardWindow(owner)&&canvasReturnFocus&&QApplication::focusWidget()!=canvasReturnFocus)canvasReturnFocus->setFocus(Qt::OtherFocusReason);}if(!compatibilityReportMode)canvasReturnFocus.clear();return 0;}if(m==WM_DESTROY){if(descriptionWebView){descriptionWebView->remove_WebMessageReceived(descriptionMessageToken);descriptionWebView->remove_NavigationCompleted(descriptionNavigationToken);}descriptionWebView.Reset();if(descriptionController){descriptionController->remove_AcceleratorKeyPressed(descriptionAcceleratorToken);descriptionController->Close();descriptionController.Reset();}descriptionWindow=nullptr;canvasDocumentReady=canvasNavigationPending=pendingDescriptionActivate=pendingDescriptionAnnouncement=false;return 0;}return DefWindowProc(w,m,wp,lp);
+    if(m==WM_CLOSE){HWND foreground=GetForegroundWindow(),owner=api.main_hwnd?api.main_hwnd():nullptr;bool restore=foreground&&(GetAncestor(foreground,GA_ROOT)==w);if(compatibilityReportMode&&owner)EnableWindow(owner,TRUE);if(!compatibilityReportMode){descriptionUserClosed=true;chatGPTConversationInput=QJsonArray{};conversationAccount.clear();++canvasConversationGeneration;}ShowWindow(w,SW_HIDE);currentResponseId.clear();descriptionTurns.clear();canvasWebActions.clear();pendingCanvasActionId.clear();pendingDescriptionActivate=pendingDescriptionAnnouncement=false;activateDescriptionAfterNavigation=false;if(restore&&obsMainWindow&&!compatibilityReportMode){if(ActivateKeyboardWindow(owner)&&canvasReturnFocus&&QApplication::focusWidget()!=canvasReturnFocus)canvasReturnFocus->setFocus(Qt::OtherFocusReason);}if(!compatibilityReportMode)canvasReturnFocus.clear();return 0;}if(m==WM_DESTROY){if(descriptionWebView){descriptionWebView->remove_WebMessageReceived(descriptionMessageToken);descriptionWebView->remove_NavigationCompleted(descriptionNavigationToken);}descriptionWebView.Reset();if(descriptionController){descriptionController->remove_AcceleratorKeyPressed(descriptionAcceleratorToken);descriptionController->Close();descriptionController.Reset();}descriptionWindow=nullptr;canvasDocumentReady=canvasNavigationPending=pendingDescriptionActivate=pendingDescriptionAnnouncement=false;return 0;}return DefWindowProc(w,m,wp,lp);
 }
 
 static void ShowDescription(const std::wstring &text,bool activate){
@@ -733,7 +800,7 @@ static double AudibleMeterOutputWarningDb();
 static double AudibleMeterWarningSeconds();
 static double AudibleMeterPeakSafetyMarginDb();
 static double AudibleMeterMaximumReductionDb();
-static bool SaveAudibleMeterSettings(double warningDb,double seconds,double peakMarginDb,double maximumReductionDb);
+static bool StageAudibleMeterSettings(double warningDb,double seconds,double peakMarginDb,double maximumReductionDb);
 static QJsonArray AudibleMeterInputStopList();
 static bool SaveAudibleMeterInputStopList(const QJsonArray &items);
 static void SoundDoctorHotkey(void*,hotkey_id,obs_hotkey*,bool);
@@ -746,10 +813,12 @@ static double SoundDoctorMinimumCompressionSpreadDb();
 static double SoundDoctorMaximumCompressionRatio();
 static bool SoundDoctorLimiterAllActiveSources();
 static double SoundDoctorLimiterThresholdDb();
-static bool SaveSoundDoctorSettings(double,double,bool,double);
+static bool StageSoundDoctorSettings(double,double,bool,double);
 
 #include "src/shortcut_editor.cpp"
 
+static void ApplySavedMeterSettings();
+static void ApplyHotkeyFocusPolicy();
 #include "src/qt_interface.cpp"
 
 #include "src/accessibility_alerts.cpp"
@@ -775,7 +844,7 @@ static bool LoadApi(){api.obs=GetModuleHandle(L"obs.dll");api.frontend=GetModule
     O(texture_width,decltype(api.texture_width),"gs_texture_get_width");O(texture_height,decltype(api.texture_height),"gs_texture_get_height");O(texture_format,decltype(api.texture_format),"gs_texture_get_color_format");O(stage_create,decltype(api.stage_create),"gs_stagesurface_create");O(stage_destroy,decltype(api.stage_destroy),"gs_stagesurface_destroy");O(stage_texture,decltype(api.stage_texture),"gs_stage_texture");O(stage_map,decltype(api.stage_map),"gs_stagesurface_map");O(stage_unmap,decltype(api.stage_unmap),"gs_stagesurface_unmap");
     O(source_name,decltype(api.source_name),"obs_source_get_name");O(source_uuid,decltype(api.source_uuid),"obs_source_get_uuid");O(source_id,decltype(api.source_id),"obs_source_get_unversioned_id");O(enum_sources,decltype(api.enum_sources),"obs_enum_sources");O(enum_filters,decltype(api.enum_filters),"obs_source_enum_filters");O(source_get_ref,decltype(api.source_get_ref),"obs_source_get_ref");O(source_create,decltype(api.source_create),"obs_source_create");O(source_filter_add,decltype(api.source_filter_add),"obs_source_filter_add");O(source_filter_remove,decltype(api.source_filter_remove),"obs_source_filter_remove");O(source_filter_set_order,decltype(api.source_filter_set_order),"obs_source_filter_set_order");O(source_filter_by_name,decltype(api.source_filter_by_name),"obs_source_get_filter_by_name");O(source_update,decltype(api.source_update),"obs_source_update");O(source_settings,decltype(api.source_settings),"obs_source_get_settings");O(source_enabled,decltype(api.source_enabled),"obs_source_enabled");O(source_set_enabled,decltype(api.source_set_enabled),"obs_source_set_enabled");O(source_output_flags,decltype(api.source_output_flags),"obs_source_get_output_flags");O(source_media_duration,decltype(api.source_media_duration),"obs_source_media_get_duration");O(source_media_time,decltype(api.source_media_time),"obs_source_media_get_time");O(source_media_set_time,decltype(api.source_media_set_time),"obs_source_media_set_time");O(source_audio_active,decltype(api.source_audio_active),"obs_source_audio_active");O(source_active,decltype(api.source_active),"obs_source_active");O(source_monitoring_enabled,decltype(api.source_monitoring_enabled),"obs_source_get_monitoring_enabled");O(source_set_monitoring_enabled,decltype(api.source_set_monitoring_enabled),"obs_source_set_monitoring_enabled");O(source_get_volume,decltype(api.source_get_volume),"obs_source_get_volume");O(source_set_volume,decltype(api.source_set_volume),"obs_source_set_volume");O(source_muted,decltype(api.source_muted),"obs_source_muted");O(source_set_muted,decltype(api.source_set_muted),"obs_source_set_muted");O(weak_source_get,decltype(api.weak_source_get),"obs_weak_source_get_source");O(source_release,decltype(api.source_release),"obs_source_release");O(memory_free,decltype(api.memory_free),"bfree");O(weak_output_get,decltype(api.weak_output_get),"obs_weak_output_get_output");O(output_release,decltype(api.output_release),"obs_output_release");O(output_signal_handler,decltype(api.output_signal_handler),"obs_output_get_signal_handler");O(output_reconnecting,decltype(api.output_reconnecting),"obs_output_reconnecting");O(signal_connect,decltype(api.signal_connect),"signal_handler_connect");O(signal_disconnect,decltype(api.signal_disconnect),"signal_handler_disconnect");
     O(hotkey_save,decltype(api.hotkey_save),"obs_hotkey_save");O(data_create,decltype(api.data_create),"obs_data_create");O(data_create_json,decltype(api.data_create_json),"obs_data_create_from_json");O(data_get_array,decltype(api.data_get_array),"obs_data_get_array");O(data_set_array,decltype(api.data_set_array),"obs_data_set_array");O(data_json,decltype(api.data_json),"obs_data_get_json");O(data_release,decltype(api.data_release),"obs_data_release");O(data_set_string,decltype(api.data_set_string),"obs_data_set_string");O(data_set_int,decltype(api.data_set_int),"obs_data_set_int");O(data_set_double,decltype(api.data_set_double),"obs_data_set_double");O(data_set_bool,decltype(api.data_set_bool),"obs_data_set_bool");O(data_get_string,decltype(api.data_get_string),"obs_data_get_string");O(data_get_int,decltype(api.data_get_int),"obs_data_get_int");O(data_get_double,decltype(api.data_get_double),"obs_data_get_double");O(data_get_bool,decltype(api.data_get_bool),"obs_data_get_bool");O(array_release,decltype(api.array_release),"obs_data_array_release");O(save_output,decltype(api.save_output),"obs_hotkeys_save_output");
-    O(config_set_string,decltype(api.config_set_string),"config_set_string");O(config_set_double,decltype(api.config_set_double),"config_set_double");O(config_get_string,decltype(api.config_get_string),"config_get_string");O(config_get_double,decltype(api.config_get_double),"config_get_double");O(config_has_user_value,decltype(api.config_has_user_value),"config_has_user_value");O(config_save_safe,decltype(api.config_save_safe),"config_save_safe");O(config_get_uint,decltype(api.config_get_uint),"config_get_uint");
+    O(config_set_string,decltype(api.config_set_string),"config_set_string");O(config_set_double,decltype(api.config_set_double),"config_set_double");O(config_get_string,decltype(api.config_get_string),"config_get_string");O(config_get_double,decltype(api.config_get_double),"config_get_double");O(config_remove_value,decltype(api.config_remove_value),"config_remove_value");O(config_has_user_value,decltype(api.config_has_user_value),"config_has_user_value");O(config_save_safe,decltype(api.config_save_safe),"config_save_safe");O(config_get_uint,decltype(api.config_get_uint),"config_get_uint");
     O(volmeter_create,decltype(api.volmeter_create),"obs_volmeter_create");O(volmeter_destroy,decltype(api.volmeter_destroy),"obs_volmeter_destroy");O(volmeter_attach,decltype(api.volmeter_attach),"obs_volmeter_attach_source");O(volmeter_detach,decltype(api.volmeter_detach),"obs_volmeter_detach_source");O(volmeter_set_peak_type,decltype(api.volmeter_set_peak_type),"obs_volmeter_set_peak_meter_type");O(volmeter_channels,decltype(api.volmeter_channels),"obs_volmeter_get_nr_channels");O(volmeter_add_callback,decltype(api.volmeter_add_callback),"obs_volmeter_add_callback");O(volmeter_remove_callback,decltype(api.volmeter_remove_callback),"obs_volmeter_remove_callback");
     F(add_tools,decltype(api.add_tools),"obs_frontend_add_tools_menu_item");F(add_tools_qaction,decltype(api.add_tools_qaction),"obs_frontend_add_tools_menu_qaction");F(main_window,decltype(api.main_window),"obs_frontend_get_main_window");F(main_hwnd,decltype(api.main_hwnd),"obs_frontend_get_main_window_handle");F(profile_config,decltype(api.profile_config),"obs_frontend_get_profile_config");F(app_config,decltype(api.app_config),"obs_frontend_get_app_config");F(add_event_callback,decltype(api.add_event_callback),"obs_frontend_add_event_callback");F(remove_event_callback,decltype(api.remove_event_callback),"obs_frontend_remove_event_callback");F(frontend_save,decltype(api.frontend_save),"obs_frontend_save");F(add_undo_redo,decltype(api.add_undo_redo),"obs_frontend_add_undo_redo_action");F(frontend_scenes,decltype(api.frontend_scenes),"obs_frontend_get_scenes");F(frontend_set_scene,decltype(api.frontend_set_scene),"obs_frontend_set_current_scene");F(streaming_active,decltype(api.streaming_active),"obs_frontend_streaming_active");F(recording_active,decltype(api.recording_active),"obs_frontend_recording_active");F(recording_pause,decltype(api.recording_pause),"obs_frontend_recording_pause");F(recording_paused,decltype(api.recording_paused),"obs_frontend_recording_paused");F(virtualcam_active,decltype(api.virtualcam_active),"obs_frontend_virtualcam_active");F(studio_mode_active,decltype(api.studio_mode_active),"obs_frontend_preview_program_mode_active");F(streaming_output,decltype(api.streaming_output),"obs_frontend_get_streaming_output");
     F(frontend_current_scene,decltype(api.frontend_current_scene),"obs_frontend_get_current_scene");
@@ -785,7 +854,7 @@ static bool LoadApi(){api.obs=GetModuleHandle(L"obs.dll");api.frontend=GetModule
     O(scene_load_transforms,decltype(api.scene_load_transforms),"obs_scene_load_transform_states");
 #undef O
 #undef F
-    return api.enum_hotkeys&&api.enum_bindings&&api.hk_name&&api.hk_desc&&api.hk_type&&api.hk_registerer&&api.binding_combo&&api.binding_id&&api.load_bindings&&api.hotkey_load&&api.register_frontend&&api.unregister_hotkey&&api.key_name&&api.key_from_name&&api.key_from_virtual_key&&api.get_locale&&api.get_version&&api.main_texture&&api.add_tick&&api.remove_tick&&api.enter_graphics&&api.leave_graphics&&api.texture_width&&api.texture_height&&api.texture_format&&api.stage_create&&api.stage_destroy&&api.stage_texture&&api.stage_map&&api.stage_unmap&&api.source_name&&api.source_uuid&&api.source_id&&api.enum_sources&&api.enum_filters&&api.source_get_ref&&api.source_create&&api.source_filter_add&&api.source_filter_remove&&api.source_filter_set_order&&api.source_filter_by_name&&api.source_update&&api.source_settings&&api.source_enabled&&api.source_set_enabled&&api.source_output_flags&&api.source_media_duration&&api.source_media_time&&api.source_media_set_time&&api.source_audio_active&&api.source_active&&api.source_monitoring_enabled&&api.source_set_monitoring_enabled&&api.source_get_volume&&api.source_set_volume&&api.source_muted&&api.source_set_muted&&api.weak_source_get&&api.source_release&&api.memory_free&&api.weak_output_get&&api.output_release&&api.output_signal_handler&&api.output_reconnecting&&api.signal_connect&&api.signal_disconnect&&api.hotkey_save&&api.data_create&&api.data_create_json&&api.data_get_array&&api.data_set_array&&api.data_json&&api.data_release&&api.data_set_string&&api.data_set_int&&api.data_set_double&&api.data_set_bool&&api.data_get_string&&api.data_get_int&&api.data_get_double&&api.data_get_bool&&api.array_release&&api.config_set_string&&api.config_set_double&&api.config_get_string&&api.config_get_double&&api.config_has_user_value&&api.config_save_safe&&api.config_get_uint&&api.volmeter_create&&api.volmeter_destroy&&api.volmeter_attach&&api.volmeter_detach&&api.volmeter_set_peak_type&&api.volmeter_channels&&api.volmeter_add_callback&&api.volmeter_remove_callback&&api.add_tools_qaction&&api.main_window&&api.main_hwnd&&api.profile_config&&api.app_config&&api.add_event_callback&&api.remove_event_callback&&api.frontend_save&&api.frontend_scenes&&api.frontend_set_scene&&api.streaming_active&&api.recording_active&&api.recording_pause&&api.recording_paused&&api.virtualcam_active&&api.studio_mode_active&&api.streaming_output;
+    return api.enum_hotkeys&&api.enum_bindings&&api.hk_name&&api.hk_desc&&api.hk_type&&api.hk_registerer&&api.binding_combo&&api.binding_id&&api.load_bindings&&api.hotkey_load&&api.register_frontend&&api.unregister_hotkey&&api.key_name&&api.key_from_name&&api.key_from_virtual_key&&api.get_locale&&api.get_version&&api.main_texture&&api.add_tick&&api.remove_tick&&api.enter_graphics&&api.leave_graphics&&api.texture_width&&api.texture_height&&api.texture_format&&api.stage_create&&api.stage_destroy&&api.stage_texture&&api.stage_map&&api.stage_unmap&&api.source_name&&api.source_uuid&&api.source_id&&api.enum_sources&&api.enum_filters&&api.source_get_ref&&api.source_create&&api.source_filter_add&&api.source_filter_remove&&api.source_filter_set_order&&api.source_filter_by_name&&api.source_update&&api.source_settings&&api.source_enabled&&api.source_set_enabled&&api.source_output_flags&&api.source_media_duration&&api.source_media_time&&api.source_media_set_time&&api.source_audio_active&&api.source_active&&api.source_monitoring_enabled&&api.source_set_monitoring_enabled&&api.source_get_volume&&api.source_set_volume&&api.source_muted&&api.source_set_muted&&api.weak_source_get&&api.source_release&&api.memory_free&&api.weak_output_get&&api.output_release&&api.output_signal_handler&&api.output_reconnecting&&api.signal_connect&&api.signal_disconnect&&api.hotkey_save&&api.data_create&&api.data_create_json&&api.data_get_array&&api.data_set_array&&api.data_json&&api.data_release&&api.data_set_string&&api.data_set_int&&api.data_set_double&&api.data_set_bool&&api.data_get_string&&api.data_get_int&&api.data_get_double&&api.data_get_bool&&api.array_release&&api.config_set_string&&api.config_set_double&&api.config_get_string&&api.config_get_double&&api.config_remove_value&&api.config_has_user_value&&api.config_save_safe&&api.config_get_uint&&api.volmeter_create&&api.volmeter_destroy&&api.volmeter_attach&&api.volmeter_detach&&api.volmeter_set_peak_type&&api.volmeter_channels&&api.volmeter_add_callback&&api.volmeter_remove_callback&&api.add_tools_qaction&&api.main_window&&api.main_hwnd&&api.profile_config&&api.app_config&&api.add_event_callback&&api.remove_event_callback&&api.frontend_save&&api.frontend_scenes&&api.frontend_set_scene&&api.streaming_active&&api.recording_active&&api.recording_pause&&api.recording_paused&&api.virtualcam_active&&api.studio_mode_active&&api.streaming_output;
 }
 
 extern "C" __declspec(dllexport) void obs_module_set_pointer(void*){}
@@ -796,7 +865,7 @@ extern "C" __declspec(dllexport) void obs_module_free_locale(){}
 extern "C" __declspec(dllexport) bool obs_module_load(){
     HRESULT comResult=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);comInitialized=SUCCEEDED(comResult);
     if(!LoadApi()){if(comInitialized){CoUninitialize();comInitialized=false;}return false;}uiLanguageIndex=DetectLanguage();obsMainWindow=static_cast<QMainWindow*>(api.main_window());if(!obsMainWindow){if(comInitialized){CoUninitialize();comInitialized=false;}return false;}uint32_t obsVersion=api.get_version();uint32_t major=(obsVersion>>24)&0xFF,minor=(obsVersion>>16)&0xFF,patch=obsVersion&0xFFFF;
-    if(major!=33){std::wstring version=std::to_wstring(major)+L"."+std::to_wstring(minor)+L"."+std::to_wstring(patch);std::wstring message=L"Accessible Studio 2.0 requires OBS Studio 33.x. Detected OBS Studio "+version+L".";MessageBox(api.main_hwnd?api.main_hwnd():nullptr,message.c_str(),L"Accessible Studio",MB_OK|MB_ICONERROR);if(comInitialized){CoUninitialize();comInitialized=false;}return false;}
+    if(major!=33){std::wstring version=std::to_wstring(major)+L"."+std::to_wstring(minor)+L"."+std::to_wstring(patch);std::wstring message=L"Accessible Studio 2.0.1 requires OBS Studio 33.x. Detected OBS Studio "+version+L".";MessageBox(api.main_hwnd?api.main_hwnd():nullptr,message.c_str(),L"Accessible Studio",MB_OK|MB_ICONERROR);if(comInitialized){CoUninitialize();comInitialized=false;}return false;}
     pluginEventContext=new QObject;
     if(!InitializeAccessibleToolsAction()){delete pluginEventContext.data();pluginEventContext=nullptr;if(comInitialized){CoUninitialize();comInitialized=false;}return false;}
     std::string next=Narrow(Tr(UiText::NextArea)),previous=Narrow(Tr(UiText::PreviousArea));
@@ -816,7 +885,7 @@ extern "C" __declspec(dllexport) bool obs_module_load(){
     LoadAccessibilityBindings();EnsureSafeHotkeyFocusDefault();mediaSeekEventFilter=new MediaSeekEventFilter(obsMainWindow);qApp->installEventFilter(mediaSeekEventFilter);qApp->installEventFilter(new DescriptionThemeEventFilter(pluginEventContext));InitializeAudibleMeter();hotkeyFocusConnection=QObject::connect(qApp,&QGuiApplication::applicationStateChanged,pluginEventContext,[](Qt::ApplicationState){EnsureSafeHotkeyFocusDefault();},Qt::DirectConnection);hotkeyFocusGuardTimer=new QTimer(pluginEventContext);hotkeyFocusGuardTimer->setInterval(250);QObject::connect(hotkeyFocusGuardTimer,&QTimer::timeout,pluginEventContext,[]{EnsureSafeHotkeyFocusDefault();});hotkeyFocusGuardTimer->start();api.add_event_callback(FrontendEvent,nullptr);InitializeAccessibilityAlerts();QueueProfileReview();return true;
 }
 extern "C" __declspec(dllexport) void obs_module_unload(){
-    shuttingDown=true;CancelNetworkRequests();ShutdownSoundDoctor();ShutdownAudibleMeter();ShutdownVolumeConsole();CanvasCapture *capture=nullptr;{std::lock_guard<std::mutex> lock(captureMutex);capture=activeCapture;}if(capture){api.remove_tick(CanvasTick,capture);std::lock_guard<std::mutex> lock(captureMutex);if(activeCapture==capture){if(capture->surface){api.enter_graphics();api.stage_destroy(capture->surface);api.leave_graphics();}if(!capture->apiKey.empty())SecureZeroMemory(capture->apiKey.data(),capture->apiKey.size());delete capture;activeCapture=nullptr;}}
+    shuttingDown=true;EndCanvasProgress();CancelNetworkRequests();ShutdownSoundDoctor();ShutdownAudibleMeter();ShutdownVolumeConsole();CanvasCapture *capture=nullptr;{std::lock_guard<std::mutex> lock(captureMutex);capture=activeCapture;}if(capture){api.remove_tick(CanvasTick,capture);std::lock_guard<std::mutex> lock(captureMutex);if(activeCapture==capture){if(capture->surface){api.enter_graphics();api.stage_destroy(capture->surface);api.leave_graphics();}delete capture;activeCapture=nullptr;}}
     if(openAIThread.joinable())openAIThread.join();ShutdownAccessibilityAlerts();if(qtHotkeyEditor){delete qtHotkeyEditor.data();qtHotkeyEditor=nullptr;}audibleMeterMenuAction=nullptr;if(accessibleToolsMenu){delete accessibleToolsMenu.data();accessibleToolsMenu=nullptr;}if(accessibleToolsAction){delete accessibleToolsAction.data();accessibleToolsAction=nullptr;}if(settingsWindow)DestroyWindow(settingsWindow);if(descriptionWindow)DestroyWindow(descriptionWindow);DrainDescriptionWebViewInitialization();if(api.remove_event_callback)api.remove_event_callback(FrontendEvent,nullptr);
     if(api.unregister_hotkey&&nextAreaHotkey!=static_cast<hotkey_id>(-1))api.unregister_hotkey(nextAreaHotkey);
     if(api.unregister_hotkey&&previousAreaHotkey!=static_cast<hotkey_id>(-1))api.unregister_hotkey(previousAreaHotkey);

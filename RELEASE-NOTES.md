@@ -1,6 +1,22 @@
-# Accessible Studio 2.0.0
+# Accessible Studio 2.0.1
 
-This release migrates Accessible Studio to OBS Studio 33. It targets 64-bit Windows 10/11 and OBS Studio 33.x; earlier and later OBS major versions are not supported.
+This release adds Sign in with ChatGPT as an alternative to an OpenAI API key. It targets 64-bit Windows 10/11 and OBS Studio 33.x; earlier and later OBS major versions are not supported.
+
+## ChatGPT subscription authentication
+
+- Adds **Sign in with ChatGPT** for eligible ChatGPT Plus and Pro subscribers. The existing OpenAI API-key option remains available and unchanged.
+- Supports connecting and managing multiple ChatGPT accounts, choosing a model, refreshing sessions, and revoking a connection.
+- Protects locally stored ChatGPT credentials with Windows Data Protection and uses browser-based OAuth with PKCE, state, nonce, and signed-token validation.
+- Sends ChatGPT-plan requests as streamed Responses API requests with storage disabled. Canvas Description and Visual Checker continue to preserve their local result history.
+- Adds localized menu text and updated user manuals for the new authentication choice in English, German, Spanish, French, Russian, and Ukrainian.
+
+## Maintenance fixes
+
+- Canvas follow-ups check the selected account. Fit quality checks run independently of the open conversation.
+- Selecting a ChatGPT plan requires that connection to succeed. Failed sign-in preserves the previous account selection.
+- Online operations offer cancellation and have overall time limits.
+- Settings saves restore earlier values on failure. Sound Doctor tracks the filters it added across undo and redo. Audible Meter respects fractional correction limits and reports stop-list save failures.
+- Setup checks that OBS is closed again after installing prerequisites. The build uses a checked-in dependency lockfile and packages the manifest and translations directly from the source tree.
 
 ## OBS Studio 33 migration
 
@@ -24,17 +40,17 @@ This release migrates Accessible Studio to OBS Studio 33. It targets 64-bit Wind
 
 ## Install or upgrade
 
-Close OBS and run **AccessibleStudio-2.0.0-Setup.exe**. Clean installation and in-place upgrades from Accessible Studio 1.x are supported. Upgrades preserve Accessible Studio settings, shortcuts, and the stored API key. Migration from the separate Accessible OBS Studio 1.0 product removes that older plugin's settings, shortcuts, cache, and key after the installer notice; unrelated OBS content is preserved.
+Close OBS and run **AccessibleStudio-2.0.1-Setup.exe**. Clean installation and in-place upgrades from Accessible Studio 1.x are supported. Upgrades preserve Accessible Studio settings, shortcuts, the stored API key, and connected ChatGPT accounts. Migration from the separate Accessible OBS Studio 1.0 product removes that older plugin's settings, shortcuts, cache, and key after the installer notice; unrelated OBS content is preserved.
 
 The installer includes the updated manuals. Open them from Tools > Accessible Studio > Open User Manual. The separate DLL asset is supplied for manual deployment; the installer is recommended for ordinary upgrades. SHA256SUMS.txt identifies both assets.
 
 ## Known limitations
 
 - JAWS may announce the old slider number before the plugin's correct value with “dB.” The volume itself changes correctly. In user testing, Insert+3 followed by the arrow eliminated the stale announcement, isolating it to JAWS keyboard handling. The issue is being referred to Vispero. Explicit final-value feedback remains enabled for JAWS and NVDA.
-- Multi-part settings saves are not yet transactional. Online requests have operation timeouts and shutdown cancellation, but no user cancellation control or overall request deadline.
+- ChatGPT subscription authentication is available only when the signed-in account and plan are eligible for third-party application access. API billing and ChatGPT subscriptions remain separate authentication choices.
 - Independent fluent-speaker review of the rewritten translations remains useful.
 - The installer and DLL are unsigned.
 
 ## Validation
 
-The reliability changes passed user testing before release preparation. Release packaging rebuilds the DLL and regression executable with MSVC warnings treated as errors, runs 72 executable regression checks and source hardening checks, verifies all 12 HTML documents and 193 local links/anchors, and compiles the multilingual installer. Regression tests use mocked OBS interfaces and Qt's offscreen platform; they do not simulate screen readers.
+Release packaging rebuilds the DLL and regression executable with MSVC warnings treated as errors, runs the executable regression suite and source hardening checks, verifies all 12 HTML documents and 193 local links/anchors, and compiles the multilingual installer. Regression tests use mocked OBS interfaces and Qt's offscreen platform; they do not simulate screen readers. Live ChatGPT sign-in, inference, installation into OBS, and JAWS speech testing were not performed for this build.

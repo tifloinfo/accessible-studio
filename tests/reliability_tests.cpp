@@ -29,7 +29,10 @@ static void SetupAudio(){
     api.app_config=[]()->config*{return nullptr;};
 }
 
+#include "runtime_regressions.h"
+
 static void TestAudio(){
+    TestRuntimeRegressions();
     for(double gain:{0.01,0.25,0.5,1.0,2.0})for(double input:{-48.0,-30.0,-15.0,-6.0})
         Check(std::abs(Reliability::PreFaderDb(input+20.0*std::log10(gain),gain)-input)<0.00001,"Pre-fader result depends on fader");
     Check(!std::isfinite(Reliability::PreFaderDb(-20,0)),"Zero gain must not invent a signal");
@@ -84,10 +87,36 @@ static void TestFit(){
 }
 
 static void TestResponsesAndFocus(){
+    OpenAICredential account;
+    conversationAccount=QStringLiteral("first");
+    chatGPTConversationInput=QJsonArray{QStringLiteral("private turn")};
+    account.account=QStringLiteral("second");
+    Check(!SameCanvasAccount(account)&&account.history.isEmpty(),"History crossed account boundary");
+    account.account=conversationAccount;
+    Check(SameCanvasAccount(account)&&account.history.size()==1,"Matching account lost its history");
+    chatGPTConversationInput={};conversationAccount.clear();
+    ChatGPTStore disconnected;disconnected.preferPlan=true;
+    Check(!AllowsApiKey(disconnected),"Disconnected plan fell back to API billing");
+    ChatGPTStore damaged;damaged.unreadable=true;
+    Check(!AllowsApiKey(damaged),"Unreadable credential store enabled API billing");
+    Check(!SaveChatGPTStore(damaged),"Unreadable credential store could be overwritten");
+    AuthOperation cancelled;cancelled.cancel();authOperation=&cancelled;
+    Check(!OpenAIHttp(L"",L"GET",L"/",nullptr,{}).received,"Cancelled operation attempted network access");
+    authOperation=nullptr;
     const QByteArray incomplete=R"({"status":"incomplete","output":[{"content":[{"type":"output_text","text":"partial answer"}]}]})";
     Check(!ResponseResult(incomplete,200,CanvasMode::Detailed,false,false).success,"Truncated API answer accepted");
     const QByteArray completed=R"({"status":"completed","id":"test","output":[{"content":[{"type":"output_text","text":"complete answer"}]}]})";
     Check(ResponseResult(completed,200,CanvasMode::Detailed,false,false).success,"Complete API answer rejected");
+    const QByteArray stream=R"(event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"complete"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"status":"completed","id":"stream-test","output":[{"content":[{"type":"output_text","text":"complete answer"}]}]}}
+
+)";QByteArray streamedResponse;QString streamError;Check(ParseChatGPTStream(stream,streamedResponse,streamError),"Completed ChatGPT stream rejected");Check(ResponseResult(streamedResponse,200,CanvasMode::Detailed,false,false).success,"Completed ChatGPT response could not be parsed");
+    const QByteArray failedStream=R"(data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"Usage limit reached"}}}
+
+)";streamedResponse.clear();streamError.clear();Check(!ParseChatGPTStream(failedStream,streamedResponse,streamError)&&streamError.contains(QStringLiteral("Manage usage")),"ChatGPT stream failure was not preserved");
     QLineEdit line;QPlainTextEdit plain;QSpinBox spin;QComboBox combo;QWidget custom;custom.setAttribute(Qt::WA_InputMethodEnabled);
     Check(EditableFocus(&line)&&EditableFocus(&plain)&&EditableFocus(&spin)&&EditableFocus(&combo)&&EditableFocus(&custom)&&EditableFocus(nullptr),"Editable focus not protected");
     consoleOpen=true;consoleFocusedUuid=QStringLiteral("source-1");audibleMeterActive=true;StopAudibleMeter(false);

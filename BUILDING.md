@@ -40,7 +40,7 @@ Then run:
   -OutputDirectory 'C:\path\to\release-output'
 ```
 
-The script rebuilds the plugin and regression executable, runs checks, regenerates HTML, stages the DLL, manifest, and locales, compiles Setup, and writes SHA256SUMS.txt. It does not install or publish. Without OutputDirectory, it uses outputs/release-2.0.0 beside the repository.
+The script rebuilds the plugin and regression executable, runs checks, regenerates HTML, stages the DLL, reads the manifest and locales directly from the source tree, compiles Setup, and writes SHA256SUMS.txt. It does not install or publish. Without OutputDirectory, it uses outputs/release-2.0.1 beside the repository.
 
 Regression tests compile the actual plugin with mocked OBS interfaces and Qt's offscreen platform. They cover initialization, level conversion, shortcut conflicts, safe Fit recovery, focus handling, response completion, and volume direction and speech. They do not reproduce a screen reader or a full live OBS session.
 
