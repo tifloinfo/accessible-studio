@@ -18,3 +18,7 @@ Use [BUILDING.md](BUILDING.md) for toolchain requirements, the release build and
 Edit the English manual in [PROJECT_README.md](PROJECT_README.md), translated manuals and audio FAQs in [docs](docs/), then regenerate HTML. Keep the six supported languages in sync when keyboard behavior changes.
 
 For versioned builds, check the DLL resource, plugin manifest, installer identity, shortcut review build ID, release script and hardening assertions together. Use [release notes](RELEASE-NOTES.md) from the branch being tested.
+
+## Studio Mode test branch
+
+Read the [Studio Mode development handoff](development/studio-mode.md) before continuing staging, transition announcements or JAWS rehearsal work.
