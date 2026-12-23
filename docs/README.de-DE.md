@@ -45,6 +45,14 @@ Vorhandene Konflikte oder eigene Zuweisungen können diese Standards ändern.
 
 Wird ausschließlich NVDA erkannt, wird der Bereichsname zusätzlich angesagt. Der native Audiomixer behält die normale OBS-Bedienung.
 
+### Szenen im Studiomodus vorbereiten
+
+Aktivieren Sie den Studiomodus in der Steuerung (Strg+5). Programm ist die Ausgabe, Vorschau die vorbereitete Szene. Zum Proben können Stream und Aufnahme ausgeschaltet bleiben.
+
+Wählen Sie mit Alt+1 bis Alt+0 eine der ersten zehn Szenen für die Vorschau oder wählen Sie mit Strg+1 eine Szene aus der Liste. Alt+F2 nennt Programm, Vorschau, Übergang und eingestellte Dauer. Alt+F9 ist der vorgeschlagene Kurzbefehl für den OBS-Übergang. Prüfen Sie vorhandene oder abweichende Belegungen im Tastenkürzel-Editor. Nach dem Übergang werden beide Szenen angesagt. Die Vorschau hängt von der Tauscheinstellung in OBS ab.
+
+Gemeinsam verwendete Quellen und Audioregler können sich auf das Programm auswirken. Die Bildanalyse beschreibt das Programm. Außerhalb des Studiomodus wechseln die Ziffernkürzel direkt die Ausgabe.
+
 ### Ausgabe und Audio
 
 - F5: Stream starten oder stoppen.

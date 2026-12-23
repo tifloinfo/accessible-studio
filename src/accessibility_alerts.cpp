@@ -90,8 +90,46 @@ static QString CurrentRecordingStatus(){
     if(!api.recording_active())return AText(RECORDING_OFF);return api.recording_paused()?AText(RECORDING_PAUSED_STATUS):AText(RECORDING_ON);
 }
 
+static const AlertText PROGRAM_LABEL={"Program","Programm","Программа","Програма","Programme","Programa"};
+static const AlertText PREVIEW_LABEL={"Preview","Vorschau","Предпросмотр","Попередній перегляд","Aperçu","Vista previa"};
+static const AlertText TRANSITION_LABEL={"Transition","Übergang","Переход","Перехід","Transition","Transición"};
+static const AlertText UNAVAILABLE={"Unavailable","Nicht verfügbar","Недоступно","Недоступно","Indisponible","No disponible"};
+
+static QString StudioSourceLabel(const AlertText &label,void *source){
+    QString value;
+    if(source){
+        value=QString::fromUtf8(api.source_name(source));
+        api.source_release(source);
+    }
+    return AText(label)+QStringLiteral(", ")+(value.isEmpty()?AText(UNAVAILABLE):value);
+}
+
+static QString StudioScenes(){
+    return StudioSourceLabel(PROGRAM_LABEL,api.frontend_current_scene())+QStringLiteral(". ")+
+           StudioSourceLabel(PREVIEW_LABEL,api.frontend_preview_scene());
+}
+
+// OBS can report the swapped preview, transition stop and program change together.
+static uint64_t studioSpeechGeneration{};
+static bool announceBothScenes{};
+static void QueueStudioScenes(bool both){
+    if(!api.studio_mode_active())return;
+    announceBothScenes|=both;
+    auto generation=++studioSpeechGeneration;
+    QTimer::singleShot(140,PluginEventTarget(),[generation]{
+        if(generation!=studioSpeechGeneration||shuttingDown||!api.studio_mode_active())return;
+        QString message=announceBothScenes?StudioScenes():StudioSourceLabel(PREVIEW_LABEL,api.frontend_preview_scene());
+        announceBothScenes=false;
+        AnnounceAccessibility(message);
+    });
+}
+
 static void ShowStatusInformation(){
     if(!obsMainWindow)return;QString text=QStringLiteral("%1\n%2\n%3\n%4\n%5").arg(CurrentStreamingStatus(),CurrentRecordingStatus(),api.virtualcam_active()?AText(VIRTUAL_CAMERA_ON):AText(VIRTUAL_CAMERA_OFF),api.studio_mode_active()?AText(STUDIO_MODE_ON):AText(STUDIO_MODE_OFF),AudibleMeterStatusText());
+    if(api.studio_mode_active()){
+        text+=QStringLiteral("\n")+StudioScenes()+QStringLiteral("\n")+
+              StudioSourceLabel(TRANSITION_LABEL,api.frontend_transition())+QStringLiteral(", %1 ms").arg(api.transition_duration());
+    }
     QMessageBox box(QMessageBox::Information,AText(STATUS_INFORMATION_TITLE),text,QMessageBox::Ok,obsMainWindow);box.setDefaultButton(QMessageBox::Ok);box.setEscapeButton(QMessageBox::Ok);box.exec();
 }
 
@@ -132,13 +170,17 @@ static void HandleAccessibilityFrontendEvent(int event){
         case 3:streamState=StreamState::Off;reconnectAnnouncementActive=false;ReleaseStreamOutput();AnnounceAccessibility(AText(STREAM_STOPPED));break;
         case 5:AnnounceAccessibility(AText(RECORDING_STARTED));break;
         case 7:++pauseStateGeneration;AnnounceAccessibility(AText(RECORDING_STOPPED));break;
-        case 22:AnnounceAccessibility(AText(STUDIO_MODE_ON));break;
-        case 23:AnnounceAccessibility(AText(STUDIO_MODE_OFF));break;
-        case 28:++pauseStateGeneration;AnnounceAccessibility(AText(RECORDING_PAUSED));break;
-        case 29:++pauseStateGeneration;AnnounceAccessibility(AText(RECORDING_RESUMED));break;
-        case 32:AnnounceAccessibility(AText(VIRTUAL_CAMERA_STARTED));break;
-        case 33:AnnounceAccessibility(AText(VIRTUAL_CAMERA_STOPPED));break;
+        case 8:case 11:QueueStudioScenes(true);break;
+        case 24:QueueStudioScenes(false);break;
+        case 22:++studioSpeechGeneration;announceBothScenes=false;AnnounceAccessibility(AText(STUDIO_MODE_ON)+QStringLiteral(" ")+StudioScenes());break;
+        case 23:++studioSpeechGeneration;announceBothScenes=false;AnnounceAccessibility(AText(STUDIO_MODE_OFF));break;
+        case 27:++pauseStateGeneration;AnnounceAccessibility(AText(RECORDING_PAUSED));break;
+        case 28:++pauseStateGeneration;AnnounceAccessibility(AText(RECORDING_RESUMED));break;
+        case 31:AnnounceAccessibility(AText(VIRTUAL_CAMERA_STARTED));break;
+        case 32:AnnounceAccessibility(AText(VIRTUAL_CAMERA_STOPPED));break;
         default:break;
         }
     },Qt::QueuedConnection);
 }
+
+static std::wstring CanvasOutputLabel(){return canvasFromStudioProgram?(AText(PROGRAM_LABEL)+QStringLiteral(" - ")).toStdWString():std::wstring{};}

@@ -170,9 +170,29 @@ static void TestVolumeDirection(){
     QAccessible::installUpdateHandler(previousHandler);
 }
 
+static void TestStudioStaging(){
+    auto previous=api;
+    static bool studio;
+    static void *program,*preview;
+    studio=true;program=fakeSource;preview=nullptr;
+    api.studio_mode_active=[](){return studio;};
+    api.frontend_set_preview=[](void *scene){preview=scene;};
+    api.frontend_set_scene=[](void *scene){program=scene;};
+    int guest{};
+    Check(SelectSceneForCurrentMode(&guest)&&preview==&guest&&program==fakeSource,"Staging changed Program");
+    api.frontend_current_scene=[](){return program;};
+    api.frontend_preview_scene=[](){return preview;};
+    api.source_name=[](const void *scene){return scene==fakeSource?"Host":"Guest";};
+    api.source_release=[](void*){};
+    Check(StudioScenes()==QStringLiteral("Program, Host. Preview, Guest"),"Studio status reversed the scene roles");
+    studio=false;preview=nullptr;
+    Check(!SelectSceneForCurrentMode(&guest)&&program==&guest&&!preview,"Ordinary scene selection failed");
+    api=previous;
+}
+
 int main(int argc,char **argv){
     QApplication app(argc,argv);QMainWindow window;obsMainWindow=&window;pluginEventContext=new QObject;
-    try{TestAudio();TestEditor();TestFit();TestResponsesAndFocus();TestVolumeDirection();std::cout<<checks<<" reliability checks passed.\n";}
+    try{TestStudioStaging();TestAudio();TestEditor();TestFit();TestResponsesAndFocus();TestVolumeDirection();std::cout<<checks<<" reliability checks passed.\n";}
     catch(const std::exception &error){std::cerr<<"FAILED: "<<error.what()<<"\n";return 1;}
     delete pluginEventContext.data();pluginEventContext=nullptr;obsMainWindow=nullptr;return 0;
 }

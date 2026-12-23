@@ -45,6 +45,16 @@ Existing conflicts or your own changes may leave a command with another shortcut
 
 NVDA receives an extra area-name announcement when it is the only detected screen reader. The native Audio Mixer keeps its OBS labels and keyboard behavior.
 
+### Stage a scene in Studio Mode
+
+Enable Studio Mode in Controls (Ctrl+5). Program is the picture sent to the output. Preview is the scene you are preparing. To rehearse, leave streaming and recording stopped.
+
+Press Alt+1 through Alt+0 to stage one of the first ten scenes, or press Ctrl+1 and select any scene in the Scenes list. Listen for “Preview” and the scene name. Press Alt+F2 to check Program, Preview, and the selected transition and its configured duration. Scene overrides and quick transitions can use a different duration.
+
+At the cue, press Alt+F9 (suggested binding for OBS **Transition**). Existing assignments and shortcut conflict choices take precedence. Find **Transition** in the shortcut editor to check or change its binding. The transition takes effect immediately, without a confirmation dialog. Listen for the Program and Preview names after the transition finishes. Preview depends on the OBS swap setting. Shared sources and their audio controls can affect Program even while preparing another scene.
+
+Canvas analysis describes Program. To test with JAWS, rehearse a cut and a fade between two named scenes, then repeat with preview swapping disabled. Outside Studio Mode, numbered shortcuts switch the output immediately.
+
 ### Control outputs and audio
 
 - F5: start or stop streaming.

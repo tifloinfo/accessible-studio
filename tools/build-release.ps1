@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path -Parent $root) 'outputs\release-2.0.1' }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path (Split-Path -Parent $root) 'outputs\release-2.1.0-beta.1' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $previousPath = $env:PATH
@@ -39,8 +39,8 @@ try {
     & $InnoCompiler "/O$OutputDirectory" 'installer\AccessibleStudio.iss'
     if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
     Copy-Item -LiteralPath 'RELEASE-NOTES.md' -Destination $OutputDirectory -Force
-    $installer = Join-Path $OutputDirectory 'AccessibleStudio-2.0.1-Setup.exe'
-    $releaseDll = Join-Path $OutputDirectory 'AccessibleStudio-2.0.1.dll'
+    $installer = Join-Path $OutputDirectory 'AccessibleStudio-2.1.0-beta.1-Setup.exe'
+    $releaseDll = Join-Path $OutputDirectory 'AccessibleStudio-2.1.0-beta.1.dll'
     Copy-Item -LiteralPath 'build\Release\accessible-studio.dll' -Destination $releaseDll -Force
     $hashes = Get-FileHash -LiteralPath @($installer, $releaseDll) -Algorithm SHA256 -ErrorAction Stop
     $hashes | ForEach-Object { $_.Hash + '  ' + [IO.Path]::GetFileName($_.Path) } | Set-Content -LiteralPath (Join-Path $OutputDirectory 'SHA256SUMS.txt') -Encoding ASCII

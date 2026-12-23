@@ -43,6 +43,14 @@ Los conflictos existentes o sus propias asignaciones pueden cambiar estos atajos
 
 Cuando NVDA es el único lector detectado, se añade un anuncio con el nombre del área. El mezclador nativo conserva el comportamiento habitual de OBS.
 
+### Preparar una escena en el modo de estudio
+
+Active el modo de estudio en Controles (Ctrl+5). Programa es la salida y Vista previa es la escena que está preparando. Puede ensayar sin emitir ni grabar.
+
+Use Alt+1 a Alt+0 para preparar una de las diez primeras escenas o Ctrl+1 para seleccionar cualquier escena de la lista. Alt+F2 anuncia Programa, Vista previa, la transición y su duración configurada. Alt+F9 es el atajo propuesto para la transición de OBS. Compruebe la asignación en el editor de atajos si ya tenía otra o existe un conflicto. Al terminar la transición se anuncian ambas escenas. La vista previa depende de la opción de intercambio de OBS.
+
+Las fuentes compartidas y los controles de audio pueden afectar al programa. El análisis de imagen describe el programa. Fuera del modo de estudio, los atajos numéricos cambian directamente la salida.
+
 ### Salidas y audio
 
 - F5: iniciar o detener la transmisión.

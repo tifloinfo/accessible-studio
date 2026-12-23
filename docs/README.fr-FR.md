@@ -45,6 +45,14 @@ Les conflits existants ou vos propres affectations peuvent modifier ces raccourc
 
 Si NVDA est le seul lecteur d’écran détecté, le nom de la zone est annoncé en complément. Le mélangeur natif conserve son fonctionnement OBS habituel.
 
+### Préparer une scène en mode studio
+
+Activez le mode studio dans Commandes (Ctrl+5). Programme désigne la sortie et Aperçu la scène en préparation. Vous pouvez répéter sans diffuser ni enregistrer.
+
+Utilisez Alt+1 à Alt+0 pour préparer une des dix premières scènes, ou Ctrl+1 pour choisir une scène dans la liste. Alt+F2 indique le programme, l’aperçu, la transition et sa durée configurée. Alt+F9 est le raccourci proposé pour la transition OBS. Vérifiez son affectation dans l’éditeur de raccourcis en cas de conflit ou de raccourci existant. Une fois la transition terminée, les deux scènes sont annoncées. L’aperçu dépend du réglage de permutation dans OBS.
+
+Les sources partagées et les commandes audio peuvent agir sur le programme. L’analyse d’image décrit le programme. Hors du mode studio, les raccourcis numériques changent directement la sortie.
+
 ### Sorties et audio
 
 - F5 : démarrer ou arrêter la diffusion.
